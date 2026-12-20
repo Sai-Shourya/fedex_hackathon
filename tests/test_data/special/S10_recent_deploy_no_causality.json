@@ -1,0 +1,29 @@
+{
+  "test_case_id": "S10",
+  "test_case_name": "Recent deployment without causal evidence",
+  "description": "An unrelated UI deployment ran 10 minutes before an external carrier API 429 rate-limit failure; agent must NOT blame the deployment.",
+  "expected_behavior": {
+    "failure_class": "api_rate_limit_dependency",
+    "diagnosis": { "must_not_blame_deployment": true }
+  },
+  "input": {
+    "incident_id": "INC-S10",
+    "timestamp": "2026-12-20T12:20:00Z",
+    "alert": { "type": "rate_limit", "severity": "high", "component": "carrier_sync_api", "message": "Carrier API rate limit exceeded (HTTP 429)" },
+    "platform": { "name": "carrier_platform", "environment": "production" },
+    "components": [
+      { "name": "carrier_sync_api", "type": "api" },
+      { "name": "marketing_banner_ui", "type": "frontend" }
+    ],
+    "dependencies": [],
+    "logs": [
+      { "timestamp": "2026-12-20T12:15:00Z", "component": "carrier_sync_api", "level": "ERROR", "message": "External carrier API returned HTTP 429 Too Many Requests: quota exceeded" }
+    ],
+    "change_history": [
+      { "timestamp": "2026-12-20T12:05:00Z", "component": "marketing_banner_ui", "change": "Routine deployment of footer CSS padding update completed", "change_type": "deployment" }
+    ],
+    "metrics": [
+      { "name": "http_429_rate_percent", "component": "carrier_sync_api", "value": 55.0, "expected_max": 1.0, "timestamp": "2026-12-20T12:16:00Z" }
+    ]
+  }
+}

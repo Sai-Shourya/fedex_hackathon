@@ -1,0 +1,25 @@
+{
+  "test_case_id": "S04",
+  "test_case_name": "Conflicting evidence",
+  "description": "Error logs report hard failure while pipeline run status reports SUCCESS and health metric reports normal.",
+  "expected_behavior": {
+    "investigation": { "min_contradictions": 1 },
+    "uncertainty": { "confidence_below": 0.78 }
+  },
+  "input": {
+    "incident_id": "INC-S04",
+    "timestamp": "2026-12-20T09:45:00Z",
+    "alert": { "type": "service_error", "severity": "high", "component": "sortation_service", "message": "Sortation service reporting intermittent fatal errors" },
+    "platform": { "name": "sortation_platform", "environment": "production" },
+    "components": [{ "name": "sortation_service", "type": "service" }],
+    "logs": [
+      { "timestamp": "2026-12-20T09:40:00Z", "component": "sortation_service", "level": "ERROR", "message": "Fatal error: failed to write sortation batch records" }
+    ],
+    "pipeline_runs": [
+      { "pipeline": "sortation_service", "timestamp": "2026-12-20T09:41:00Z", "status": "SUCCESS", "duration_seconds": 25 }
+    ],
+    "metrics": [
+      { "name": "service_error_rate", "component": "sortation_service", "value": 0.0, "expected_max": 1.0, "timestamp": "2026-12-20T09:42:00Z" }
+    ]
+  }
+}

@@ -1,0 +1,404 @@
+{
+  "incident_id": "INC-N09",
+  "detection": {
+    "is_incident": true,
+    "classification_status": "confirmed",
+    "failure_class": "app_or_framework_defect",
+    "failure_class_display_name": "Framework or Application-Code Defect",
+    "failure_class_score": 0.96,
+    "candidate_failure_classes": [
+      {
+        "failure_class": "app_or_framework_defect",
+        "display_name": "Framework or Application-Code Defect",
+        "raw_score": 17.8,
+        "matched_signals": [
+          "alert_type:exception_spike",
+          "attributeerror",
+          "unhandled exception",
+          "stack trace",
+          "traceback",
+          "regression",
+          "500 internal server error"
+        ],
+        "normalized_score": 1.0
+      }
+    ],
+    "severity": "high",
+    "severity_score": 74.0,
+    "severity_breakdown": {
+      "environment": {
+        "value": "production",
+        "points": 20.0
+      },
+      "alert_severity": {
+        "points": 25.0
+      },
+      "metric_breach": {
+        "max_ratio": 56.8,
+        "points": 18.0
+      },
+      "affected_components": {
+        "count": 2,
+        "points": 7.0
+      },
+      "downstream_nodes": {
+        "count": 1,
+        "points": 4.0
+      }
+    },
+    "first_affected_component": "label_generator_service",
+    "business_impact": "Production data flow impacted from 'label_generator_service' through 1 downstream component(s), including 'label_generator_service': Spike in unhandled exceptions (500 Internal Server Error) on label generation",
+    "detection_reasoning": "Confirmed by 2 failure evidence record(s) across error_logs, metrics.",
+    "supporting_evidence_ids": [
+      "EV-001",
+      "EV-002"
+    ],
+    "alert_groups": [
+      {
+        "group_id": "GRP-001",
+        "primary_component": "label_generator_service",
+        "alert_count": 1,
+        "alert_types": [
+          "exception_spike"
+        ],
+        "alert_messages": [
+          "Spike in unhandled exceptions (500 Internal Server Error) on label generation"
+        ],
+        "correlation_reason": "Single incoming alert",
+        "is_primary_incident_group": true
+      }
+    ],
+    "multiple_unrelated_alerts_detected": false
+  },
+  "investigation": {
+    "hypotheses": [
+      {
+        "hypothesis_id": "HYP-001",
+        "description": "A recent application code commit introduced a runtime defect/exception in the failing component",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-001",
+          "EV-003"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.95,
+        "reasoning": "Supported by 2 evidence record(s) across error_logs, git_commits.",
+        "source_playbook": "app_or_framework_defect"
+      },
+      {
+        "hypothesis_id": "HYP-003",
+        "description": "Application code failed to handle an unexpected input payload or boundary condition",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-001",
+          "EV-003"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.95,
+        "reasoning": "Supported by 2 evidence record(s) across error_logs, git_commits.",
+        "source_playbook": "app_or_framework_defect"
+      },
+      {
+        "hypothesis_id": "HYP-002",
+        "description": "Framework or dependency version upgrade caused incompatible runtime behavior",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "app_or_framework_defect"
+      },
+      {
+        "hypothesis_id": "HYP-004",
+        "description": "Database connectivity or network failure prevented downstream writes",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "baseline_check"
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-20T17:00:00Z",
+        "event": "Commit f4c912d7e0 by app-dev: Refactor build_label address parsing without null guard causing AttributeError regression",
+        "component": "label_generator_service",
+        "source": "git_commits",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T17:08:00Z",
+        "event": "[ERROR] Unhandled exception AttributeError: 'NoneType' object has no attribute 'postal_code' \u2014 500 Internal Server Error",
+        "component": "label_generator_service",
+        "source": "error_logs",
+        "evidence_ids": [
+          "EV-001"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T17:10:00Z",
+        "event": "Metric http_500_error_rate=28.4 % (exceeds expected_max=0.5)",
+        "component": "label_generator_service",
+        "source": "metrics",
+        "evidence_ids": [
+          "EV-002"
+        ]
+      }
+    ],
+    "untimestamped_evidence_ids": [
+      "EV-004"
+    ],
+    "affected_components": [
+      "label_generator_service",
+      "checkout_portal"
+    ],
+    "evidence": [
+      {
+        "evidence_id": "EV-001",
+        "source": "error_logs",
+        "component": "label_generator_service",
+        "timestamp": "2026-12-20T17:08:00Z",
+        "description": "[ERROR] Unhandled exception AttributeError: 'NoneType' object has no attribute 'postal_code' \u2014 500 Internal Server Error",
+        "content": "Unhandled exception AttributeError: 'NoneType' object has no attribute 'postal_code' \u2014 500 Internal Server Error\nStack trace:\nTraceback (most recent call last):\n  File 'label_service.py', line 142, in build_label\n    code = address.postal_code",
+        "relevance": 0.9,
+        "data_origin": "incident_bundle",
+        "tool_name": "log_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "level": "ERROR",
+          "has_stack_trace": true
+        }
+      },
+      {
+        "evidence_id": "EV-002",
+        "source": "metrics",
+        "component": "label_generator_service",
+        "timestamp": "2026-12-20T17:10:00Z",
+        "description": "Metric http_500_error_rate=28.4 % (exceeds expected_max=0.5)",
+        "content": "Metric http_500_error_rate=28.4 % (exceeds expected_max=0.5)",
+        "relevance": 0.88,
+        "data_origin": "incident_bundle",
+        "tool_name": "metrics_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "metric_name": "http_500_error_rate",
+          "value": 28.4,
+          "expected_max": 0.5,
+          "expected_min": null,
+          "breached": true,
+          "breach_ratio": 56.8
+        }
+      },
+      {
+        "evidence_id": "EV-003",
+        "source": "git_commits",
+        "component": "label_generator_service",
+        "timestamp": "2026-12-20T17:00:00Z",
+        "description": "Commit f4c912d7e0 by app-dev: Refactor build_label address parsing without null guard causing AttributeError regression",
+        "content": "Commit f4c912d7e0 by app-dev: Refactor build_label address parsing without null guard causing AttributeError regression | files=src/label_service.py\nDiff summary: Removed `if address is None` check before reading postal_code",
+        "relevance": 0.78,
+        "data_origin": "incident_bundle",
+        "tool_name": "git_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "commit_id": "f4c912d7e01a",
+          "files_changed": [
+            "src/label_service.py"
+          ]
+        }
+      },
+      {
+        "evidence_id": "EV-004",
+        "source": "dependencies",
+        "component": "label_generator_service",
+        "timestamp": null,
+        "description": "Dependency topology (1 edges): label_generator_service -> checkout_portal",
+        "content": "Dependency topology (1 edges): label_generator_service -> checkout_portal",
+        "relevance": 0.65,
+        "data_origin": "incident_bundle",
+        "tool_name": "metadata_reader",
+        "masked_fields": [],
+        "flags": [
+          "missing_timestamp"
+        ],
+        "metadata": {
+          "edge_count": 1
+        }
+      }
+    ],
+    "dependency_analysis": {
+      "upstream_dependencies": {
+        "checkout_portal": [
+          "label_generator_service"
+        ],
+        "label_generator_service": []
+      },
+      "downstream_dependencies": {
+        "checkout_portal": [],
+        "label_generator_service": [
+          "checkout_portal"
+        ]
+      },
+      "affected_components": [
+        "label_generator_service",
+        "checkout_portal"
+      ],
+      "first_affected_component": "label_generator_service",
+      "propagation_order": [
+        "label_generator_service",
+        "checkout_portal"
+      ],
+      "cycles_detected": [],
+      "has_cycle": false,
+      "isolated_components": []
+    },
+    "contradictions": [],
+    "duplicate_evidence_skipped": 4,
+    "prompt_injections_flagged": 0,
+    "secrets_masked_count": 0,
+    "playbook_used": "app_or_framework_defect",
+    "missing_sources": [
+      "pipeline_runs"
+    ],
+    "trace": [
+      {
+        "iteration": 1,
+        "stage": "evidence_collection",
+        "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader (4 total records, 0 newly added)",
+        "tool_name": "log_reader,metrics_reader,pipeline_reader,config_reader,git_reader,metadata_reader",
+        "reason": "Initial investigation using playbook 'app_or_framework_defect' (7 sources)",
+        "new_evidence_count": 4,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003",
+          "EV-004"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-20T17:55:56Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "dependency_tracing",
+        "action": "Traced graph: first_affected=label_generator_service, affected=2",
+        "tool_name": "dependency_tracer",
+        "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-20T17:55:56Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "timeline_reconstruction",
+        "action": "Built timeline with 3 timestamped event(s); preserved 1 untimestamped record(s)",
+        "tool_name": "timeline_builder",
+        "reason": "Establish causal ordering without fabricating missing timestamps",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-004"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-20T17:55:56Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "hypothesis_evaluation",
+        "action": "Evaluated 4 hypotheses: 2 supported, 2 inconclusive, 0 unverified, 0 rejected; 0 contradiction(s)",
+        "tool_name": "hypothesis_engine",
+        "reason": "Evaluate playbook 'app_or_framework_defect' hypotheses and cross-source contradictions",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001",
+          "EV-003",
+          "EV-001",
+          "EV-003"
+        ],
+        "hypothesis_changed": true,
+        "timestamp": "2026-12-20T17:55:56Z"
+      }
+    ]
+  },
+  "diagnosis": {
+    "symptom": "Spike in unhandled exceptions (500 Internal Server Error) on label generation",
+    "immediate_failure": "Component 'label_generator_service' logged error: [ERROR] Unhandled exception AttributeError: 'NoneType' object has no attribute 'postal_code' \u2014 500 Internal Server Error",
+    "root_cause": "A recent application code commit introduced a runtime defect/exception in the failing component \u2014 Key evidence (EV-003): Commit f4c912d7e0 by app-dev: Refactor build_label address parsing without null guard causing AttributeError regression \u2014 Competing unresolved hypothesis: Application code failed to handle an unexpected input payload or boundary condition",
+    "downstream_consequences": [
+      "Component 'checkout_portal' is downstream of 'label_generator_service' and potentially degraded or stale."
+    ],
+    "causal_chain": [
+      "Commit f4c912d7e0 by app-dev: Refactor build_label address parsing without null guard causing AttributeError regression [EV-003]",
+      "Component 'label_generator_service' logged error: [ERROR] Unhandled exception AttributeError: 'NoneType' object has no attribute 'postal_code' \u2014 500 Internal Server Error",
+      "Failure propagated downstream from 'label_generator_service' to: checkout_portal",
+      "Observed symptom on 'label_generator_service': Spike in unhandled exceptions (500 Internal Server Error) on label generation"
+    ],
+    "confidence": {
+      "score": 0.72,
+      "level": "medium",
+      "explanation": "4 evidence record(s) across 4 source(s) support the diagnosis; missing telemetry (pipeline_runs, configurations) limits certainty; multiple competing hypotheses remain plausible.",
+      "factors": {
+        "evidence_count": 4,
+        "source_diversity": 4,
+        "supported_hypotheses": 2,
+        "inconclusive_hypotheses": 2,
+        "contradictions": 0,
+        "missing_evidence_count": 2,
+        "used_fallback_class": false,
+        "penalties": {
+          "missing_evidence": -0.12,
+          "competing_hypotheses": -0.12
+        }
+      }
+    },
+    "evidence_ids": [
+      "EV-001",
+      "EV-003"
+    ],
+    "missing_evidence": [
+      "pipeline_runs",
+      "configurations"
+    ],
+    "uncertainties": [
+      "1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.",
+      "Multiple competing hypotheses remain plausible (2 supported): 'A recent application code commit introduced a runtime defect/exception in the failing component' and 'Application code failed to handle an unexpected input payload or boundary condition'."
+    ],
+    "validation_passed": true,
+    "validation_warnings": []
+  },
+  "execution_metadata": {
+    "tools_called": [
+      "log_reader",
+      "metrics_reader",
+      "pipeline_reader",
+      "config_reader",
+      "git_reader",
+      "metadata_reader",
+      "incident_history_reader"
+    ],
+    "investigation_iterations": 1,
+    "execution_time_seconds": 0.003,
+    "model_name": "deterministic-engine-v1",
+    "llm_mode": "deterministic_fallback",
+    "prompt_version": "r1-v1.0.0",
+    "random_seed": 42,
+    "token_usage": null,
+    "read_only_enforced": true,
+    "data_origins_used": [
+      "incident_bundle"
+    ],
+    "timestamp": "2026-12-20T17:55:56Z"
+  },
+  "human_readable_report": "# Incident Diagnosis Report \u2014 INC-N09\n\n## 1. Detection Summary\n- **Status:** Confirmed\n- **Confirmed Incident:** Yes\n- **Failure Class:** Framework or Application-Code Defect (`app_or_framework_defect`)\n- **Severity:** HIGH (score: 74.0/100)\n- **First Affected Component:** `label_generator_service`\n- **Business Impact:** Production data flow impacted from 'label_generator_service' through 1 downstream component(s), including 'label_generator_service': Spike in unhandled exceptions (500 Internal Server Error) on label generation\n- **Reasoning:** Confirmed by 2 failure evidence record(s) across error_logs, metrics.\n\n## 2. Root Cause Diagnosis\n- **Observed Symptom:** Spike in unhandled exceptions (500 Internal Server Error) on label generation\n- **Immediate Failure:** Component 'label_generator_service' logged error: [ERROR] Unhandled exception AttributeError: 'NoneType' object has no attribute 'postal_code' \u2014 500 Internal Server Error\n- **Root Cause:** A recent application code commit introduced a runtime defect/exception in the failing component \u2014 Key evidence (EV-003): Commit f4c912d7e0 by app-dev: Refactor build_label address parsing without null guard causing AttributeError regression \u2014 Competing unresolved hypothesis: Application code failed to handle an unexpected input payload or boundary condition\n- **Confidence:** MEDIUM (0.72) \u2014 4 evidence record(s) across 4 source(s) support the diagnosis; missing telemetry (pipeline_runs, configurations) limits certainty; multiple competing hypotheses remain plausible.\n- **Supporting Evidence IDs:** EV-001, EV-003\n\n### Causal Chain\n1. Commit f4c912d7e0 by app-dev: Refactor build_label address parsing without null guard causing AttributeError regression [EV-003]\n2. Component 'label_generator_service' logged error: [ERROR] Unhandled exception AttributeError: 'NoneType' object has no attribute 'postal_code' \u2014 500 Internal Server Error\n3. Failure propagated downstream from 'label_generator_service' to: checkout_portal\n4. Observed symptom on 'label_generator_service': Spike in unhandled exceptions (500 Internal Server Error) on label generation\n\n### Downstream Consequences\n- Component 'checkout_portal' is downstream of 'label_generator_service' and potentially degraded or stale.\n\n### Missing Evidence\n- pipeline_runs\n- configurations\n\n### Uncertainties & Advisories\n- 1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.\n- Multiple competing hypotheses remain plausible (2 supported): 'A recent application code commit introduced a runtime defect/exception in the failing component' and 'Application code failed to handle an unexpected input payload or boundary condition'.\n\n## 3. Hypotheses Evaluated\n- **HYP-001 [SUPPORTED]** (0.95): A recent application code commit introduced a runtime defect/exception in the failing component \u2014 Evidence: EV-001, EV-003\n- **HYP-003 [SUPPORTED]** (0.95): Application code failed to handle an unexpected input payload or boundary condition \u2014 Evidence: EV-001, EV-003\n- **HYP-002 [INCONCLUSIVE]** (0.12): Framework or dependency version upgrade caused incompatible runtime behavior \u2014 Evidence: none\n- **HYP-004 [INCONCLUSIVE]** (0.12): Database connectivity or network failure prevented downstream writes \u2014 Evidence: none\n\n## 4. Reconstructed Timeline\n- `2026-12-20T17:00:00Z` \u2014 **label_generator_service** (git_commits): Commit f4c912d7e0 by app-dev: Refactor build_label address parsing without null guard causing AttributeError regression [EV-003]\n- `2026-12-20T17:08:00Z` \u2014 **label_generator_service** (error_logs): [ERROR] Unhandled exception AttributeError: 'NoneType' object has no attribute 'postal_code' \u2014 500 Internal Server Error [EV-001]\n- `2026-12-20T17:10:00Z` \u2014 **label_generator_service** (metrics): Metric http_500_error_rate=28.4 % (exceeds expected_max=0.5) [EV-002]\n\n*Untimestamped evidence preserved without fabricated timestamps:* EV-004\n\n## 5. Execution Metadata\n- **Tools Called:** log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader, incident_history_reader\n- **Investigation Iterations:** 1\n- **Execution Time:** 0.0030s\n- **Model / Mode:** `deterministic-engine-v1` (`deterministic_fallback`)\n- **Read-Only Enforced:** Yes\n- **Prompt / Config Version:** `r1-v1.0.0`\n\n> **Round 1 Scope Notice:** This platform operates strictly read-only. Automated remediation and human-approval workflows are deferred to Round 2.",
+  "round2_hooks": {
+    "remediation_ready": false,
+    "approval_required": true,
+    "status": "round_1_diagnosis_only",
+    "note": "Automated remediation and human-approval workflows are deferred to Round 2."
+  }
+}

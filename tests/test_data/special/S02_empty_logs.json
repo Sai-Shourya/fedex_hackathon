@@ -1,0 +1,24 @@
+{
+  "test_case_id": "S02",
+  "test_case_name": "Empty logs",
+  "description": "Logs array is completely empty; investigation must continue using metrics and pipeline runs and explicitly report missing logs.",
+  "expected_behavior": {
+    "detection": { "is_incident": true, "classification_status": "confirmed" },
+    "investigation": { "must_report_missing": "logs" },
+    "uncertainty": { "confidence_below": 0.9 }
+  },
+  "input": {
+    "incident_id": "INC-S02",
+    "timestamp": "2026-12-20T09:15:00Z",
+    "alert": { "type": "pipeline_failure", "severity": "high", "component": "dispatch_etl", "message": "Dispatch ETL pipeline failed with stale dashboard" },
+    "platform": { "name": "dispatch_platform", "environment": "production" },
+    "components": [{ "name": "dispatch_etl", "type": "pipeline" }],
+    "logs": [],
+    "metrics": [
+      { "name": "table_freshness_minutes", "component": "dispatch_etl", "value": 52, "expected_max": 15, "timestamp": "2026-12-20T09:14:00Z" }
+    ],
+    "pipeline_runs": [
+      { "pipeline": "dispatch_etl", "timestamp": "2026-12-20T09:05:00Z", "status": "FAILED", "exit_code": 1, "error_message": "Pipeline execution failed" }
+    ]
+  }
+}

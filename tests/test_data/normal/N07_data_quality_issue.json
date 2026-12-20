@@ -1,0 +1,50 @@
+{
+  "test_case_id": "N07",
+  "test_case_name": "Data quality issue",
+  "description": "Source shipment manifest delivered thousands of duplicate keys and unexpected null values, failing quality checks.",
+  "expected_behavior": {
+    "detection": { "is_incident": true, "classification_status": "confirmed", "first_affected_component": "manifest_source_feed" },
+    "failure_class": "data_quality_source_condition",
+    "severity_allowed": ["medium", "high", "critical"],
+    "investigation": { "min_evidence": 3, "require_supported_hypothesis": true, "require_timeline": true },
+    "diagnosis": { "require_evidence_ids": true, "require_causal_chain": true }
+  },
+  "input": {
+    "incident_id": "INC-N07",
+    "timestamp": "2026-12-20T15:05:00Z",
+    "alert": {
+      "type": "data_quality",
+      "severity": "medium",
+      "component": "billing_reconciliation",
+      "message": "Data quality checks failed: duplicate tracking IDs and unexpected null weights detected"
+    },
+    "platform": { "name": "billing_data_platform", "environment": "production" },
+    "components": [
+      { "name": "manifest_source_feed", "type": "source" },
+      { "name": "dq_validator", "type": "pipeline" },
+      { "name": "billing_reconciliation", "type": "dashboard" }
+    ],
+    "dependencies": [
+      { "source": "manifest_source_feed", "target": "dq_validator" },
+      { "source": "dq_validator", "target": "billing_reconciliation" }
+    ],
+    "logs": [
+      { "timestamp": "2026-12-20T15:00:00Z", "component": "dq_validator", "level": "ERROR", "message": "Data quality check failed: uniqueness violation (4200 duplicate records) and unexpected null value rate 18.5%" }
+    ],
+    "source_data": [
+      {
+        "source_name": "manifest_source_feed",
+        "component": "manifest_source_feed",
+        "timestamp": "2026-12-20T14:58:00Z",
+        "record_count": 52000,
+        "null_ratio": 0.185,
+        "duplicate_count": 4200,
+        "anomalies": ["duplicate key tracking_id", "negative weight values", "unexpected null package_weight"],
+        "summary": "Manifest feed contained 4200 duplicate keys and corrupt negative weight values"
+      }
+    ],
+    "metrics": [
+      { "name": "duplicate_record_count", "component": "manifest_source_feed", "value": 4200, "expected_max": 0, "timestamp": "2026-12-20T15:00:00Z" }
+    ]
+  }
+}

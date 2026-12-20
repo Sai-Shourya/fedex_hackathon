@@ -1,0 +1,42 @@
+{
+  "test_case_id": "N08",
+  "test_case_name": "Infrastructure configuration change",
+  "description": "Kubernetes/Helm configuration change reduced max connection pool size and memory limit, triggering exhaustion.",
+  "expected_behavior": {
+    "detection": { "is_incident": true, "classification_status": "confirmed", "first_affected_component": "routing_worker_pool" },
+    "failure_class": "infra_or_config_change",
+    "severity_allowed": ["medium", "high", "critical"],
+    "investigation": { "min_evidence": 3, "require_supported_hypothesis": true, "require_timeline": true },
+    "diagnosis": { "require_evidence_ids": true, "require_causal_chain": true }
+  },
+  "input": {
+    "incident_id": "INC-N08",
+    "timestamp": "2026-12-20T16:10:00Z",
+    "alert": {
+      "type": "config_drift",
+      "severity": "high",
+      "component": "routing_api",
+      "message": "Routing API saturating database connection pool after infrastructure config rollout"
+    },
+    "platform": { "name": "routing_platform", "environment": "production" },
+    "components": [
+      { "name": "routing_worker_pool", "type": "infrastructure" },
+      { "name": "routing_api", "type": "api" }
+    ],
+    "dependencies": [
+      { "source": "routing_worker_pool", "target": "routing_api" }
+    ],
+    "logs": [
+      { "timestamp": "2026-12-20T16:04:00Z", "component": "routing_worker_pool", "level": "ERROR", "message": "Invalid config limits: max connections pool size set to 2 under peak load; memory limit throttling observed" }
+    ],
+    "configurations": [
+      { "component": "routing_worker_pool", "key": "db.max_connections_pool_size", "previous_value": 50, "value": 2, "timestamp": "2026-12-20T15:58:00Z", "source": "helm_values" }
+    ],
+    "change_history": [
+      { "timestamp": "2026-12-20T15:58:00Z", "component": "routing_worker_pool", "change": "Infrastructure configuration change via Terraform/Helm updated pool size parameter to 2", "change_type": "config_change" }
+    ],
+    "metrics": [
+      { "name": "active_db_connections", "component": "routing_worker_pool", "value": 2, "expected_max": 2, "timestamp": "2026-12-20T16:05:00Z" }
+    ]
+  }
+}

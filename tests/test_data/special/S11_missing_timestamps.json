@@ -1,0 +1,22 @@
+{
+  "test_case_id": "S11",
+  "test_case_name": "Missing timestamps",
+  "description": "Some evidence records omit timestamps; system must preserve them in evidence explorer without inventing timeline timestamps.",
+  "expected_behavior": {
+    "investigation": { "min_untimestamped": 1, "timeline_events_must_have_timestamps": true }
+  },
+  "input": {
+    "incident_id": "INC-S11",
+    "timestamp": "2026-12-20T12:40:00Z",
+    "alert": { "type": "pipeline_failure", "severity": "medium", "component": "archive_etl", "message": "Archive ETL job failed" },
+    "platform": { "name": "archive_platform", "environment": "production" },
+    "components": [{ "name": "archive_etl", "type": "pipeline" }],
+    "logs": [
+      { "timestamp": "2026-12-20T12:35:00Z", "component": "archive_etl", "level": "ERROR", "message": "Pipeline failed with exit code 1" },
+      { "component": "archive_etl", "level": "WARN", "message": "Legacy worker log record without timestamp field" }
+    ],
+    "change_history": [
+      { "component": "archive_etl", "change": "Manual config note recorded without timestamp" }
+    ]
+  }
+}

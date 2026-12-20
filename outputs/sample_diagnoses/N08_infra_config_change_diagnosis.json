@@ -1,0 +1,442 @@
+{
+  "incident_id": "INC-N08",
+  "detection": {
+    "is_incident": true,
+    "classification_status": "confirmed",
+    "failure_class": "infra_or_config_change",
+    "failure_class_display_name": "Infrastructure or Configuration Change",
+    "failure_class_score": 0.91,
+    "candidate_failure_classes": [
+      {
+        "failure_class": "infra_or_config_change",
+        "display_name": "Infrastructure or Configuration Change",
+        "raw_score": 17.2,
+        "matched_signals": [
+          "alert_type:config_drift",
+          "configuration change",
+          "terraform",
+          "helm",
+          "invalid config",
+          "memory limit",
+          "pool size",
+          "max connections"
+        ],
+        "normalized_score": 1.0
+      },
+      {
+        "failure_class": "api_rate_limit_dependency",
+        "display_name": "API Failures, Rate Limits & Dependency Issues",
+        "raw_score": 1.8,
+        "matched_signals": [
+          "throttling"
+        ],
+        "normalized_score": 0.1
+      }
+    ],
+    "severity": "medium",
+    "severity_score": 49.0,
+    "severity_breakdown": {
+      "environment": {
+        "value": "production",
+        "points": 20.0
+      },
+      "alert_severity": {
+        "points": 18.0
+      },
+      "affected_components": {
+        "count": 2,
+        "points": 7.0
+      },
+      "downstream_nodes": {
+        "count": 1,
+        "points": 4.0
+      }
+    },
+    "first_affected_component": "routing_worker_pool",
+    "business_impact": "Production data flow impacted from 'routing_worker_pool' through 1 downstream component(s), including 'routing_api': Routing API saturating database connection pool after infrastructure config rollout",
+    "detection_reasoning": "Confirmed by 1 failure evidence record(s) across error_logs. Upstream dependency tracing shifted first affected component from 'routing_api' to 'routing_worker_pool'.",
+    "supporting_evidence_ids": [
+      "EV-001"
+    ],
+    "alert_groups": [
+      {
+        "group_id": "GRP-001",
+        "primary_component": "routing_api",
+        "alert_count": 1,
+        "alert_types": [
+          "config_drift"
+        ],
+        "alert_messages": [
+          "Routing API saturating database connection pool after infrastructure config rollout"
+        ],
+        "correlation_reason": "Single incoming alert",
+        "is_primary_incident_group": true
+      }
+    ],
+    "multiple_unrelated_alerts_detected": false
+  },
+  "investigation": {
+    "hypotheses": [
+      {
+        "hypothesis_id": "HYP-001",
+        "description": "A recent configuration or infrastructure parameter change directly caused the failure",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-001",
+          "EV-003",
+          "EV-004"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.95,
+        "reasoning": "Supported by 3 evidence record(s) across change_history, configuration, error_logs.",
+        "source_playbook": "infra_or_config_change"
+      },
+      {
+        "hypothesis_id": "HYP-002",
+        "description": "Allocated infrastructure resources (memory/CPU/connections/timeouts) are insufficient after change",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.95,
+        "reasoning": "Supported by 3 evidence record(s) across configuration, error_logs, metrics.",
+        "source_playbook": "infra_or_config_change"
+      },
+      {
+        "hypothesis_id": "HYP-003",
+        "description": "A recent deployment/change occurred nearby in time but lacks causal link to the failure",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-004"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.67,
+        "reasoning": "Supported by 1 evidence record(s) across change_history.",
+        "source_playbook": "infra_or_config_change"
+      },
+      {
+        "hypothesis_id": "HYP-004",
+        "description": "Database connectivity or network failure prevented downstream writes",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.1,
+        "reasoning": "Available records from error_logs, metrics did not show signals supporting this hypothesis.",
+        "source_playbook": "baseline_check"
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-20T15:58:00Z",
+        "event": "Config 'db.max_connections_pool_size' (changed from 50 to 2)",
+        "component": "routing_worker_pool",
+        "source": "configuration",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T15:58:00Z",
+        "event": "Infrastructure configuration change via Terraform/Helm updated pool size parameter to 2 [config_change]",
+        "component": "routing_worker_pool",
+        "source": "change_history",
+        "evidence_ids": [
+          "EV-004"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T16:04:00Z",
+        "event": "[ERROR] Invalid config limits: max connections pool size set to 2 under peak load; memory limit throttling observed",
+        "component": "routing_worker_pool",
+        "source": "error_logs",
+        "evidence_ids": [
+          "EV-001"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T16:05:00Z",
+        "event": "Metric active_db_connections=2.0 (within expected threshold)",
+        "component": "routing_worker_pool",
+        "source": "metrics",
+        "evidence_ids": [
+          "EV-002"
+        ]
+      }
+    ],
+    "untimestamped_evidence_ids": [
+      "EV-005"
+    ],
+    "affected_components": [
+      "routing_worker_pool",
+      "routing_api"
+    ],
+    "evidence": [
+      {
+        "evidence_id": "EV-001",
+        "source": "error_logs",
+        "component": "routing_worker_pool",
+        "timestamp": "2026-12-20T16:04:00Z",
+        "description": "[ERROR] Invalid config limits: max connections pool size set to 2 under peak load; memory limit throttling observed",
+        "content": "Invalid config limits: max connections pool size set to 2 under peak load; memory limit throttling observed",
+        "relevance": 0.9,
+        "data_origin": "incident_bundle",
+        "tool_name": "log_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "level": "ERROR",
+          "has_stack_trace": false
+        }
+      },
+      {
+        "evidence_id": "EV-002",
+        "source": "metrics",
+        "component": "routing_worker_pool",
+        "timestamp": "2026-12-20T16:05:00Z",
+        "description": "Metric active_db_connections=2.0 (within expected threshold)",
+        "content": "Metric active_db_connections=2.0 (within expected threshold)",
+        "relevance": 0.45,
+        "data_origin": "incident_bundle",
+        "tool_name": "metrics_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "metric_name": "active_db_connections",
+          "value": 2.0,
+          "expected_max": 2.0,
+          "expected_min": null,
+          "breached": false,
+          "breach_ratio": 1.0
+        }
+      },
+      {
+        "evidence_id": "EV-003",
+        "source": "configuration",
+        "component": "routing_worker_pool",
+        "timestamp": "2026-12-20T15:58:00Z",
+        "description": "Config 'db.max_connections_pool_size' (changed from 50 to 2)",
+        "content": "Config 'db.max_connections_pool_size' (changed from 50 to 2) [source=helm_values]",
+        "relevance": 0.78,
+        "data_origin": "incident_bundle",
+        "tool_name": "config_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "key": "db.max_connections_pool_size",
+          "changed": true
+        }
+      },
+      {
+        "evidence_id": "EV-004",
+        "source": "change_history",
+        "component": "routing_worker_pool",
+        "timestamp": "2026-12-20T15:58:00Z",
+        "description": "Infrastructure configuration change via Terraform/Helm updated pool size parameter to 2 [config_change]",
+        "content": "Infrastructure configuration change via Terraform/Helm updated pool size parameter to 2 [config_change]",
+        "relevance": 0.82,
+        "data_origin": "incident_bundle",
+        "tool_name": "config_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "change_type": "config_change",
+          "author": null
+        }
+      },
+      {
+        "evidence_id": "EV-005",
+        "source": "dependencies",
+        "component": "routing_api",
+        "timestamp": null,
+        "description": "Dependency topology (1 edges): routing_worker_pool -> routing_api",
+        "content": "Dependency topology (1 edges): routing_worker_pool -> routing_api",
+        "relevance": 0.65,
+        "data_origin": "incident_bundle",
+        "tool_name": "metadata_reader",
+        "masked_fields": [],
+        "flags": [
+          "missing_timestamp"
+        ],
+        "metadata": {
+          "edge_count": 1
+        }
+      }
+    ],
+    "dependency_analysis": {
+      "upstream_dependencies": {
+        "routing_api": [
+          "routing_worker_pool"
+        ],
+        "routing_worker_pool": []
+      },
+      "downstream_dependencies": {
+        "routing_api": [],
+        "routing_worker_pool": [
+          "routing_api"
+        ]
+      },
+      "affected_components": [
+        "routing_worker_pool",
+        "routing_api"
+      ],
+      "first_affected_component": "routing_worker_pool",
+      "propagation_order": [
+        "routing_worker_pool",
+        "routing_api"
+      ],
+      "cycles_detected": [],
+      "has_cycle": false,
+      "isolated_components": []
+    },
+    "contradictions": [],
+    "duplicate_evidence_skipped": 5,
+    "prompt_injections_flagged": 0,
+    "secrets_masked_count": 0,
+    "playbook_used": "infra_or_config_change",
+    "missing_sources": [
+      "pipeline_runs"
+    ],
+    "trace": [
+      {
+        "iteration": 1,
+        "stage": "evidence_collection",
+        "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader (5 total records, 0 newly added)",
+        "tool_name": "log_reader,metrics_reader,pipeline_reader,config_reader,git_reader,metadata_reader",
+        "reason": "Initial investigation using playbook 'infra_or_config_change' (8 sources)",
+        "new_evidence_count": 5,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003",
+          "EV-004",
+          "EV-005"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-20T17:55:56Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "dependency_tracing",
+        "action": "Traced graph: first_affected=routing_worker_pool, affected=2",
+        "tool_name": "dependency_tracer",
+        "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-20T17:55:56Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "timeline_reconstruction",
+        "action": "Built timeline with 4 timestamped event(s); preserved 1 untimestamped record(s)",
+        "tool_name": "timeline_builder",
+        "reason": "Establish causal ordering without fabricating missing timestamps",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-005"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-20T17:55:56Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "hypothesis_evaluation",
+        "action": "Evaluated 4 hypotheses: 3 supported, 1 inconclusive, 0 unverified, 0 rejected; 0 contradiction(s)",
+        "tool_name": "hypothesis_engine",
+        "reason": "Evaluate playbook 'infra_or_config_change' hypotheses and cross-source contradictions",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001",
+          "EV-003",
+          "EV-004",
+          "EV-001",
+          "EV-002",
+          "EV-003",
+          "EV-004"
+        ],
+        "hypothesis_changed": true,
+        "timestamp": "2026-12-20T17:55:56Z"
+      }
+    ]
+  },
+  "diagnosis": {
+    "symptom": "Routing API saturating database connection pool after infrastructure config rollout",
+    "immediate_failure": "Component 'routing_worker_pool' logged error: [ERROR] Invalid config limits: max connections pool size set to 2 under peak load; memory limit throttling observed",
+    "root_cause": "A recent configuration or infrastructure parameter change directly caused the failure \u2014 Key evidence (EV-004): Infrastructure configuration change via Terraform/Helm updated pool size parameter to 2 [config_change] \u2014 Competing unresolved hypothesis: Allocated infrastructure resources (memory/CPU/connections/timeouts) are insufficient after change",
+    "downstream_consequences": [
+      "Component 'routing_api' is downstream of 'routing_worker_pool' and potentially degraded or stale."
+    ],
+    "causal_chain": [
+      "Config 'db.max_connections_pool_size' (changed from 50 to 2) [EV-003]",
+      "Component 'routing_worker_pool' logged error: [ERROR] Invalid config limits: max connections pool size set to 2 under peak load; memory limit throttling observed",
+      "Failure propagated downstream from 'routing_worker_pool' to: routing_api",
+      "Observed symptom on 'routing_api': Routing API saturating database connection pool after infrastructure config rollout"
+    ],
+    "confidence": {
+      "score": 0.78,
+      "level": "high",
+      "explanation": "5 evidence record(s) across 5 source(s) support the diagnosis; missing telemetry (pipeline_runs) limits certainty; multiple competing hypotheses remain plausible.",
+      "factors": {
+        "evidence_count": 5,
+        "source_diversity": 5,
+        "supported_hypotheses": 3,
+        "inconclusive_hypotheses": 1,
+        "contradictions": 0,
+        "missing_evidence_count": 1,
+        "used_fallback_class": false,
+        "penalties": {
+          "missing_evidence": -0.06,
+          "competing_hypotheses": -0.12
+        }
+      }
+    },
+    "evidence_ids": [
+      "EV-001",
+      "EV-003",
+      "EV-004",
+      "EV-002"
+    ],
+    "missing_evidence": [
+      "pipeline_runs"
+    ],
+    "uncertainties": [
+      "1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.",
+      "Multiple competing hypotheses remain plausible (3 supported): 'A recent configuration or infrastructure parameter change directly caused the failure' and 'Allocated infrastructure resources (memory/CPU/connections/timeouts) are insufficient after change'."
+    ],
+    "validation_passed": true,
+    "validation_warnings": []
+  },
+  "execution_metadata": {
+    "tools_called": [
+      "log_reader",
+      "metrics_reader",
+      "pipeline_reader",
+      "config_reader",
+      "git_reader",
+      "metadata_reader",
+      "incident_history_reader"
+    ],
+    "investigation_iterations": 1,
+    "execution_time_seconds": 0.0025,
+    "model_name": "deterministic-engine-v1",
+    "llm_mode": "deterministic_fallback",
+    "prompt_version": "r1-v1.0.0",
+    "random_seed": 42,
+    "token_usage": null,
+    "read_only_enforced": true,
+    "data_origins_used": [
+      "incident_bundle"
+    ],
+    "timestamp": "2026-12-20T17:55:56Z"
+  },
+  "human_readable_report": "# Incident Diagnosis Report \u2014 INC-N08\n\n## 1. Detection Summary\n- **Status:** Confirmed\n- **Confirmed Incident:** Yes\n- **Failure Class:** Infrastructure or Configuration Change (`infra_or_config_change`)\n- **Severity:** MEDIUM (score: 49.0/100)\n- **First Affected Component:** `routing_worker_pool`\n- **Business Impact:** Production data flow impacted from 'routing_worker_pool' through 1 downstream component(s), including 'routing_api': Routing API saturating database connection pool after infrastructure config rollout\n- **Reasoning:** Confirmed by 1 failure evidence record(s) across error_logs. Upstream dependency tracing shifted first affected component from 'routing_api' to 'routing_worker_pool'.\n\n## 2. Root Cause Diagnosis\n- **Observed Symptom:** Routing API saturating database connection pool after infrastructure config rollout\n- **Immediate Failure:** Component 'routing_worker_pool' logged error: [ERROR] Invalid config limits: max connections pool size set to 2 under peak load; memory limit throttling observed\n- **Root Cause:** A recent configuration or infrastructure parameter change directly caused the failure \u2014 Key evidence (EV-004): Infrastructure configuration change via Terraform/Helm updated pool size parameter to 2 [config_change] \u2014 Competing unresolved hypothesis: Allocated infrastructure resources (memory/CPU/connections/timeouts) are insufficient after change\n- **Confidence:** HIGH (0.78) \u2014 5 evidence record(s) across 5 source(s) support the diagnosis; missing telemetry (pipeline_runs) limits certainty; multiple competing hypotheses remain plausible.\n- **Supporting Evidence IDs:** EV-001, EV-003, EV-004, EV-002\n\n### Causal Chain\n1. Config 'db.max_connections_pool_size' (changed from 50 to 2) [EV-003]\n2. Component 'routing_worker_pool' logged error: [ERROR] Invalid config limits: max connections pool size set to 2 under peak load; memory limit throttling observed\n3. Failure propagated downstream from 'routing_worker_pool' to: routing_api\n4. Observed symptom on 'routing_api': Routing API saturating database connection pool after infrastructure config rollout\n\n### Downstream Consequences\n- Component 'routing_api' is downstream of 'routing_worker_pool' and potentially degraded or stale.\n\n### Missing Evidence\n- pipeline_runs\n\n### Uncertainties & Advisories\n- 1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.\n- Multiple competing hypotheses remain plausible (3 supported): 'A recent configuration or infrastructure parameter change directly caused the failure' and 'Allocated infrastructure resources (memory/CPU/connections/timeouts) are insufficient after change'.\n\n## 3. Hypotheses Evaluated\n- **HYP-001 [SUPPORTED]** (0.95): A recent configuration or infrastructure parameter change directly caused the failure \u2014 Evidence: EV-001, EV-003, EV-004\n- **HYP-002 [SUPPORTED]** (0.95): Allocated infrastructure resources (memory/CPU/connections/timeouts) are insufficient after change \u2014 Evidence: EV-001, EV-002, EV-003\n- **HYP-003 [SUPPORTED]** (0.67): A recent deployment/change occurred nearby in time but lacks causal link to the failure \u2014 Evidence: EV-004\n- **HYP-004 [INCONCLUSIVE]** (0.10): Database connectivity or network failure prevented downstream writes \u2014 Evidence: none\n\n## 4. Reconstructed Timeline\n- `2026-12-20T15:58:00Z` \u2014 **routing_worker_pool** (configuration): Config 'db.max_connections_pool_size' (changed from 50 to 2) [EV-003]\n- `2026-12-20T15:58:00Z` \u2014 **routing_worker_pool** (change_history): Infrastructure configuration change via Terraform/Helm updated pool size parameter to 2 [config_change] [EV-004]\n- `2026-12-20T16:04:00Z` \u2014 **routing_worker_pool** (error_logs): [ERROR] Invalid config limits: max connections pool size set to 2 under peak load; memory limit throttling observed [EV-001]\n- `2026-12-20T16:05:00Z` \u2014 **routing_worker_pool** (metrics): Metric active_db_connections=2.0 (within expected threshold) [EV-002]\n\n*Untimestamped evidence preserved without fabricated timestamps:* EV-005\n\n## 5. Execution Metadata\n- **Tools Called:** log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader, incident_history_reader\n- **Investigation Iterations:** 1\n- **Execution Time:** 0.0025s\n- **Model / Mode:** `deterministic-engine-v1` (`deterministic_fallback`)\n- **Read-Only Enforced:** Yes\n- **Prompt / Config Version:** `r1-v1.0.0`\n\n> **Round 1 Scope Notice:** This platform operates strictly read-only. Automated remediation and human-approval workflows are deferred to Round 2.",
+  "round2_hooks": {
+    "remediation_ready": false,
+    "approval_required": true,
+    "status": "round_1_diagnosis_only",
+    "note": "Automated remediation and human-approval workflows are deferred to Round 2."
+  }
+}

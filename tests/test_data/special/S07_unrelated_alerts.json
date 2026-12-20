@@ -1,0 +1,26 @@
+{
+  "test_case_id": "S07",
+  "test_case_name": "Unrelated alerts",
+  "description": "Two alerts on disconnected components hours apart must remain separate alert groups and NOT be merged.",
+  "expected_behavior": {
+    "detection": { "min_alert_groups": 2, "multiple_unrelated_alerts_detected": true }
+  },
+  "input": {
+    "incident_id": "INC-S07",
+    "timestamp": "2026-12-20T18:00:00Z",
+    "alerts": [
+      { "alert_id": "U1", "type": "api_failure", "severity": "high", "component": "payroll_connector", "message": "Payroll API returned 504 gateway timeout", "timestamp": "2026-12-20T10:00:00Z" },
+      { "alert_id": "U2", "type": "data_quality", "severity": "medium", "component": "weather_feed_parser", "message": "Weather feed contains duplicate records", "timestamp": "2026-12-20T17:50:00Z" }
+    ],
+    "platform": { "name": "enterprise_platform", "environment": "production" },
+    "components": [
+      { "name": "payroll_connector", "type": "api" },
+      { "name": "weather_feed_parser", "type": "pipeline" }
+    ],
+    "dependencies": [],
+    "logs": [
+      { "timestamp": "2026-12-20T10:00:00Z", "component": "payroll_connector", "level": "ERROR", "message": "External API error 504 Gateway Timeout" },
+      { "timestamp": "2026-12-20T17:50:00Z", "component": "weather_feed_parser", "level": "ERROR", "message": "Data quality check failed: duplicate key values detected" }
+    ]
+  }
+}

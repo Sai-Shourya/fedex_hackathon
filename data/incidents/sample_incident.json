@@ -1,0 +1,59 @@
+{
+  "notice": "DEMO/FIXTURE DATA — NOT LIVE PRODUCTION TELEMETRY",
+  "incident_id": "INC-DEMO-001",
+  "timestamp": "2026-12-20T10:15:00Z",
+  "alert": {
+    "type": "data_freshness",
+    "severity": "high",
+    "component": "shipment_analytics",
+    "message": "Shipment analytics table has not updated for 45 minutes"
+  },
+  "platform": {
+    "name": "shipment_data_platform",
+    "environment": "production"
+  },
+  "components": [
+    { "name": "shipment_ingestion", "type": "pipeline" },
+    { "name": "shipment_processing", "type": "transformation" },
+    { "name": "shipment_warehouse", "type": "database" },
+    { "name": "shipment_analytics", "type": "dashboard" }
+  ],
+  "dependencies": [
+    { "source": "shipment_ingestion", "target": "shipment_processing" },
+    { "source": "shipment_processing", "target": "shipment_warehouse" },
+    { "source": "shipment_warehouse", "target": "shipment_analytics" }
+  ],
+  "logs": [
+    {
+      "timestamp": "2026-12-20T10:11:00Z",
+      "component": "shipment_ingestion",
+      "level": "ERROR",
+      "message": "Schema validation failed: required field shipment_status missing"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "table_freshness_minutes",
+      "component": "shipment_analytics",
+      "value": 45,
+      "expected_max": 15,
+      "timestamp": "2026-12-20T10:15:00Z"
+    }
+  ],
+  "pipeline_runs": [
+    {
+      "pipeline": "shipment_ingestion",
+      "timestamp": "2026-12-20T10:11:00Z",
+      "status": "FAILED",
+      "error_message": "Schema validation failed"
+    }
+  ],
+  "change_history": [
+    {
+      "timestamp": "2026-12-20T10:05:00Z",
+      "component": "shipment_source",
+      "change": "Source schema updated",
+      "change_type": "schema_change"
+    }
+  ]
+}

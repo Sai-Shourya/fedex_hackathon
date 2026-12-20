@@ -1,0 +1,18 @@
+[
+  {
+    "notice": "MOCK DEMO FIXTURE - NOT PRODUCTION DATA",
+    "incident_id": "INC-HIST-001",
+    "component": "shipment_ingestion",
+    "failure_class": "schema_or_data_contract",
+    "root_cause": "Upstream producer renamed tracking_state column without notifying consumers",
+    "timestamp": "2026-11-12T06:40:00Z"
+  },
+  {
+    "notice": "MOCK DEMO FIXTURE - NOT PRODUCTION DATA",
+    "incident_id": "INC-HIST-002",
+    "component": "carrier_api_connector",
+    "failure_class": "api_rate_limit_dependency",
+    "root_cause": "Batch retry storm exceeded external carrier HTTP 429 quota",
+    "timestamp": "2026-11-28T14:20:00Z"
+  }
+]

@@ -1,0 +1,45 @@
+{
+  "test_case_id": "N01",
+  "test_case_name": "Data pipeline failure",
+  "description": "Airflow ETL pipeline task failed with exit code 137 (OOMKilled), causing stale downstream warehouse and dashboard.",
+  "expected_behavior": {
+    "detection": { "is_incident": true, "classification_status": "confirmed", "first_affected_component": "parcel_etl_pipeline" },
+    "failure_class": "data_pipeline_failure",
+    "severity_allowed": ["high", "critical"],
+    "investigation": { "min_evidence": 3, "require_supported_hypothesis": true, "require_timeline": true },
+    "diagnosis": { "require_evidence_ids": true, "require_causal_chain": true }
+  },
+  "input": {
+    "incident_id": "INC-N01",
+    "timestamp": "2026-12-20T08:30:00Z",
+    "sla_breached": true,
+    "alert": {
+      "type": "pipeline_failure",
+      "severity": "high",
+      "component": "parcel_tracking_dashboard",
+      "message": "Parcel tracking SLA breached: dashboard has not refreshed for 60 minutes",
+      "sla_breached": true
+    },
+    "platform": { "name": "fedex_parcel_platform", "environment": "production" },
+    "components": [
+      { "name": "parcel_etl_pipeline", "type": "pipeline" },
+      { "name": "parcel_warehouse", "type": "database" },
+      { "name": "parcel_tracking_dashboard", "type": "dashboard" }
+    ],
+    "dependencies": [
+      { "source": "parcel_etl_pipeline", "target": "parcel_warehouse" },
+      { "source": "parcel_warehouse", "target": "parcel_tracking_dashboard" }
+    ],
+    "logs": [
+      { "timestamp": "2026-12-20T08:05:00Z", "component": "parcel_etl_pipeline", "level": "ERROR", "message": "Airflow DAG failed: task extract_manifest failed with exit code 137 (OOMKilled) after retry exhausted" },
+      { "timestamp": "2026-12-20T08:10:00Z", "component": "parcel_warehouse", "level": "WARN", "message": "No new batch partitions received from upstream pipeline" }
+    ],
+    "metrics": [
+      { "name": "table_freshness_minutes", "component": "parcel_tracking_dashboard", "value": 60, "expected_max": 15, "timestamp": "2026-12-20T08:28:00Z" },
+      { "name": "worker_memory_percent", "component": "parcel_etl_pipeline", "value": 99.4, "expected_max": 85, "timestamp": "2026-12-20T08:04:00Z" }
+    ],
+    "pipeline_runs": [
+      { "pipeline": "parcel_etl_pipeline", "run_id": "run-8821", "timestamp": "2026-12-20T08:05:00Z", "status": "FAILED", "exit_code": 137, "duration_seconds": 412, "error_message": "Job failed: OOMKilled worker lost" }
+    ]
+  }
+}

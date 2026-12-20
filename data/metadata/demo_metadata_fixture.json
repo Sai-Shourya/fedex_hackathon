@@ -1,0 +1,10 @@
+[
+  {
+    "notice": "MOCK ADAPTER METADATA FIXTURE - NOT LIVE PRODUCTION DATA",
+    "incident_id": "INC-ADAPTER-DEMO",
+    "component": "shipment_ingestion",
+    "key": "owner_team",
+    "value": "data-platform-ingestion",
+    "timestamp": "2026-12-01T00:00:00Z"
+  }
+]

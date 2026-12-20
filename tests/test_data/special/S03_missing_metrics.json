@@ -1,0 +1,23 @@
+{
+  "test_case_id": "S03",
+  "test_case_name": "Missing metrics",
+  "description": "Metrics are unavailable; investigation must continue with logs and report missing metrics.",
+  "expected_behavior": {
+    "detection": { "is_incident": true, "classification_status": "confirmed" },
+    "investigation": { "must_report_missing": "metrics" }
+  },
+  "input": {
+    "incident_id": "INC-S03",
+    "timestamp": "2026-12-20T09:30:00Z",
+    "alert": { "type": "schema_mismatch", "severity": "high", "component": "invoice_ingest", "message": "Invoice ingestion stopped due to schema mismatch" },
+    "platform": { "name": "invoice_platform", "environment": "production" },
+    "components": [{ "name": "invoice_ingest", "type": "pipeline" }],
+    "logs": [
+      { "timestamp": "2026-12-20T09:22:00Z", "component": "invoice_ingest", "level": "ERROR", "message": "Schema validation failed: missing field currency_code" }
+    ],
+    "metrics": [],
+    "change_history": [
+      { "timestamp": "2026-12-20T09:18:00Z", "component": "invoice_source", "change": "Source schema updated removing currency_code" }
+    ]
+  }
+}

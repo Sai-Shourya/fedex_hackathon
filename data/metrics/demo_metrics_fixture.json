@@ -1,0 +1,11 @@
+[
+  {
+    "notice": "MOCK ADAPTER METRIC FIXTURE - NOT LIVE PRODUCTION DATA",
+    "incident_id": "INC-ADAPTER-DEMO",
+    "timestamp": "2026-12-20T09:12:00Z",
+    "component": "shipment_analytics",
+    "name": "table_freshness_minutes",
+    "value": 42,
+    "expected_max": 15
+  }
+]

@@ -1,0 +1,24 @@
+{
+  "test_case_id": "S13",
+  "test_case_name": "Duplicate evidence",
+  "description": "Identical log and metric entries appear multiple times; collector must deduplicate redundant records.",
+  "expected_behavior": {
+    "investigation": { "min_duplicates_skipped": 2 }
+  },
+  "input": {
+    "incident_id": "INC-S13",
+    "timestamp": "2026-12-20T13:30:00Z",
+    "alert": { "type": "sql_error", "severity": "high", "component": "metrics_sql_job", "message": "SQL job failed repeatedly" },
+    "platform": { "name": "warehouse_platform", "environment": "production" },
+    "components": [{ "name": "metrics_sql_job", "type": "transformation" }],
+    "logs": [
+      { "timestamp": "2026-12-20T13:25:00Z", "component": "metrics_sql_job", "level": "ERROR", "message": "SQL error: column not found total_freight" },
+      { "timestamp": "2026-12-20T13:25:00Z", "component": "metrics_sql_job", "level": "ERROR", "message": "SQL error: column not found total_freight" },
+      { "timestamp": "2026-12-20T13:25:00Z", "component": "metrics_sql_job", "level": "ERROR", "message": "SQL error: column not found total_freight" }
+    ],
+    "metrics": [
+      { "name": "sql_error_count", "component": "metrics_sql_job", "value": 5, "expected_max": 0, "timestamp": "2026-12-20T13:26:00Z" },
+      { "name": "sql_error_count", "component": "metrics_sql_job", "value": 5, "expected_max": 0, "timestamp": "2026-12-20T13:26:00Z" }
+    ]
+  }
+}

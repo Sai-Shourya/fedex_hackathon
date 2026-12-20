@@ -1,0 +1,46 @@
+{
+  "test_case_id": "N02",
+  "test_case_name": "Schema mismatch",
+  "description": "Upstream shipment source schema changed, removing required field shipment_status and failing ingestion validation.",
+  "expected_behavior": {
+    "detection": { "is_incident": true, "classification_status": "confirmed", "first_affected_component": "shipment_ingestion" },
+    "failure_class": "schema_or_data_contract",
+    "severity_allowed": ["high", "critical"],
+    "investigation": { "min_evidence": 3, "require_supported_hypothesis": true, "require_timeline": true },
+    "diagnosis": { "require_evidence_ids": true, "require_causal_chain": true }
+  },
+  "input": {
+    "incident_id": "INC-N02",
+    "timestamp": "2026-12-20T10:15:00Z",
+    "alert": {
+      "type": "data_freshness",
+      "severity": "high",
+      "component": "shipment_analytics",
+      "message": "Shipment analytics table has not updated for 45 minutes"
+    },
+    "platform": { "name": "shipment_data_platform", "environment": "production" },
+    "components": [
+      { "name": "shipment_ingestion", "type": "pipeline" },
+      { "name": "shipment_processing", "type": "transformation" },
+      { "name": "shipment_warehouse", "type": "database" },
+      { "name": "shipment_analytics", "type": "dashboard" }
+    ],
+    "dependencies": [
+      { "source": "shipment_ingestion", "target": "shipment_processing" },
+      { "source": "shipment_processing", "target": "shipment_warehouse" },
+      { "source": "shipment_warehouse", "target": "shipment_analytics" }
+    ],
+    "logs": [
+      { "timestamp": "2026-12-20T10:11:00Z", "component": "shipment_ingestion", "level": "ERROR", "message": "Schema validation failed: required field shipment_status missing in incoming payload" }
+    ],
+    "metrics": [
+      { "name": "table_freshness_minutes", "component": "shipment_analytics", "value": 45, "expected_max": 15, "timestamp": "2026-12-20T10:15:00Z" }
+    ],
+    "pipeline_runs": [
+      { "pipeline": "shipment_ingestion", "run_id": "ing-404", "timestamp": "2026-12-20T10:11:00Z", "status": "FAILED", "error_message": "Data contract violation: schema mismatch" }
+    ],
+    "change_history": [
+      { "timestamp": "2026-12-20T10:05:00Z", "component": "shipment_source", "change": "Source schema updated: renamed shipment_status to parcel_state", "change_type": "schema_change" }
+    ]
+  }
+}

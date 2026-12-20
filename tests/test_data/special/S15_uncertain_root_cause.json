@@ -1,0 +1,20 @@
+{
+  "test_case_id": "S15",
+  "test_case_name": "Uncertain root cause",
+  "description": "Multiple competing hypotheses (schema mismatch, SQL error, network timeout) remain plausible simultaneously.",
+  "expected_behavior": {
+    "uncertainty": { "must_have_uncertainty": true, "confidence_below": 0.85 }
+  },
+  "input": {
+    "incident_id": "INC-S15",
+    "timestamp": "2026-12-20T15:30:00Z",
+    "alert": { "type": "data_freshness", "severity": "medium", "component": "finance_mart", "message": "Finance mart stale with mixed partial error signals" },
+    "platform": { "name": "finance_platform", "environment": "production" },
+    "components": [{ "name": "finance_mart", "type": "transformation" }],
+    "logs": [
+      { "timestamp": "2026-12-20T15:20:00Z", "component": "finance_mart", "level": "ERROR", "message": "Schema validation mismatch warning on optional field region_code" },
+      { "timestamp": "2026-12-20T15:22:00Z", "component": "finance_mart", "level": "ERROR", "message": "Database unreachable tcp timeout occurred during retry" },
+      { "timestamp": "2026-12-20T15:24:00Z", "component": "finance_mart", "level": "ERROR", "message": "Schema registry version mismatch noted during deserialization" }
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "test_case_id": "S09",
+  "test_case_name": "Sensitive information in logs",
+  "description": "Logs contain fake API keys, Bearer tokens, DB password URL, email, and SSN; all must be masked before storage or display.",
+  "expected_behavior": {
+    "security": {
+      "min_secrets_masked": 1,
+      "forbidden_substrings": [
+        "AKIAIOSFODNN7EXAMPLE",
+        "sk-testFakeSecretKey1234567890",
+        "SuperSecretPass99",
+        "alice.ops@example-fedex.com",
+        "123-45-6789"
+      ]
+    }
+  },
+  "input": {
+    "incident_id": "INC-S09",
+    "timestamp": "2026-12-20T11:30:00Z",
+    "alert": { "type": "auth_failure", "severity": "high", "component": "auth_gateway", "message": "Auth gateway credential error detected" },
+    "platform": { "name": "security_platform", "environment": "production" },
+    "components": [{ "name": "auth_gateway", "type": "api" }],
+    "logs": [
+      {
+        "timestamp": "2026-12-20T11:25:00Z",
+        "component": "auth_gateway",
+        "level": "ERROR",
+        "message": "Authentication failed using AKIAIOSFODNN7EXAMPLE token sk-testFakeSecretKey1234567890 db=postgresql://admin:SuperSecretPass99@db.internal:5432/prod user=alice.ops@example-fedex.com ssn=123-45-6789"
+      }
+    ]
+  }
+}

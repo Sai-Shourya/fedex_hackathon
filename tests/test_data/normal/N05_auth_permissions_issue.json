@@ -1,0 +1,39 @@
+{
+  "test_case_id": "N05",
+  "test_case_name": "Authentication or permissions issue",
+  "description": "Service account lost IAM role permissions on a Cloud Storage bucket, producing HTTP 403 PermissionDenied errors.",
+  "expected_behavior": {
+    "detection": { "is_incident": true, "classification_status": "confirmed", "first_affected_component": "customs_doc_loader" },
+    "failure_class": "auth_permissions_connectivity",
+    "severity_allowed": ["medium", "high", "critical"],
+    "investigation": { "min_evidence": 3, "require_supported_hypothesis": true, "require_timeline": true },
+    "diagnosis": { "require_evidence_ids": true, "require_causal_chain": true }
+  },
+  "input": {
+    "incident_id": "INC-N05",
+    "timestamp": "2026-12-20T13:10:00Z",
+    "alert": {
+      "type": "permission_denied",
+      "severity": "high",
+      "component": "customs_clearance_reporting",
+      "message": "Customs document ingestion halted due to access denied errors"
+    },
+    "platform": { "name": "customs_data_platform", "environment": "production" },
+    "components": [
+      { "name": "customs_doc_loader", "type": "pipeline" },
+      { "name": "customs_clearance_reporting", "type": "dashboard" }
+    ],
+    "dependencies": [
+      { "source": "customs_doc_loader", "target": "customs_clearance_reporting" }
+    ],
+    "logs": [
+      { "timestamp": "2026-12-20T13:04:00Z", "component": "customs_doc_loader", "level": "ERROR", "message": "403 Forbidden: Permission denied — service account loader-sa lacks IAM role storage.objects.get" }
+    ],
+    "change_history": [
+      { "timestamp": "2026-12-20T12:55:00Z", "component": "customs_doc_loader", "change": "Updated IAM policy bindings and removed legacy RBAC role assignment", "change_type": "iam_change" }
+    ],
+    "pipeline_runs": [
+      { "pipeline": "customs_doc_loader", "run_id": "cust-109", "timestamp": "2026-12-20T13:04:00Z", "status": "FAILED", "error_message": "Access denied (403) reading source bucket" }
+    ]
+  }
+}

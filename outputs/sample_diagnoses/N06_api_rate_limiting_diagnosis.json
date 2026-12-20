@@ -1,0 +1,438 @@
+{
+  "incident_id": "INC-N06",
+  "detection": {
+    "is_incident": true,
+    "classification_status": "confirmed",
+    "failure_class": "api_rate_limit_dependency",
+    "failure_class_display_name": "API Failures, Rate Limits & Dependency Issues",
+    "failure_class_score": 0.96,
+    "candidate_failure_classes": [
+      {
+        "failure_class": "api_rate_limit_dependency",
+        "display_name": "API Failures, Rate Limits & Dependency Issues",
+        "raw_score": 28.2,
+        "matched_signals": [
+          "alert_type:rate_limit",
+          "rate limit",
+          "rate-limit",
+          "too many requests",
+          "429",
+          "throttling",
+          "external api",
+          "circuit breaker",
+          "quota exceeded",
+          "requests per minute"
+        ],
+        "normalized_score": 1.0
+      }
+    ],
+    "severity": "high",
+    "severity_score": 67.0,
+    "severity_breakdown": {
+      "environment": {
+        "value": "production",
+        "points": 20.0
+      },
+      "alert_severity": {
+        "points": 18.0
+      },
+      "metric_breach": {
+        "max_ratio": 32.0,
+        "points": 18.0
+      },
+      "affected_components": {
+        "count": 2,
+        "points": 7.0
+      },
+      "downstream_nodes": {
+        "count": 1,
+        "points": 4.0
+      }
+    },
+    "first_affected_component": "carrier_api_connector",
+    "business_impact": "Production data flow impacted from 'carrier_api_connector' through 1 downstream component(s), including 'partner_tracking_api': External carrier API requests failing with HTTP 429 rate-limit throttling",
+    "detection_reasoning": "Confirmed by 4 failure evidence record(s) across error_logs, metrics. Upstream dependency tracing shifted first affected component from 'partner_tracking_api' to 'carrier_api_connector'.",
+    "supporting_evidence_ids": [
+      "EV-001",
+      "EV-002",
+      "EV-003",
+      "EV-004"
+    ],
+    "alert_groups": [
+      {
+        "group_id": "GRP-001",
+        "primary_component": "partner_tracking_api",
+        "alert_count": 1,
+        "alert_types": [
+          "rate_limit"
+        ],
+        "alert_messages": [
+          "External carrier API requests failing with HTTP 429 rate-limit throttling"
+        ],
+        "correlation_reason": "Single incoming alert",
+        "is_primary_incident_group": true
+      }
+    ],
+    "multiple_unrelated_alerts_detected": false
+  },
+  "investigation": {
+    "hypotheses": [
+      {
+        "hypothesis_id": "HYP-001",
+        "description": "External or upstream API throttled requests due to exceeded rate limits (HTTP 429)",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.95,
+        "reasoning": "Supported by 3 evidence record(s) across error_logs, metrics.",
+        "source_playbook": "api_rate_limit_dependency"
+      },
+      {
+        "hypothesis_id": "HYP-002",
+        "description": "External/dependency API is returning server errors (5xx) or timing out",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-002"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.67,
+        "reasoning": "Supported by 1 evidence record(s) across error_logs.",
+        "source_playbook": "api_rate_limit_dependency"
+      },
+      {
+        "hypothesis_id": "HYP-003",
+        "description": "Burst traffic or missing retry/backoff logic amplified API request rate beyond configured limits",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "api_rate_limit_dependency"
+      },
+      {
+        "hypothesis_id": "HYP-004",
+        "description": "Database connectivity or network failure prevented downstream writes",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "baseline_check"
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-20T14:18:00Z",
+        "event": "[ERROR] External API returned HTTP 429 Too Many Requests: rate limit quota exceeded (1000 requests per minute)",
+        "component": "carrier_api_connector",
+        "source": "error_logs",
+        "evidence_ids": [
+          "EV-001"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T14:19:00Z",
+        "event": "Metric api_requests_per_minute=2400.0 (exceeds expected_max=1000.0)",
+        "component": "carrier_api_connector",
+        "source": "metrics",
+        "evidence_ids": [
+          "EV-004"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T14:20:00Z",
+        "event": "[ERROR] Circuit breaker opened after sustained throttling from upstream carrier API",
+        "component": "carrier_api_connector",
+        "source": "error_logs",
+        "evidence_ids": [
+          "EV-002"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T14:21:00Z",
+        "event": "Metric http_429_rate_percent=64.0 % (exceeds expected_max=2.0)",
+        "component": "carrier_api_connector",
+        "source": "metrics",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      }
+    ],
+    "untimestamped_evidence_ids": [
+      "EV-005"
+    ],
+    "affected_components": [
+      "carrier_api_connector",
+      "partner_tracking_api"
+    ],
+    "evidence": [
+      {
+        "evidence_id": "EV-001",
+        "source": "error_logs",
+        "component": "carrier_api_connector",
+        "timestamp": "2026-12-20T14:18:00Z",
+        "description": "[ERROR] External API returned HTTP 429 Too Many Requests: rate limit quota exceeded (1000 requests per minute)",
+        "content": "External API returned HTTP 429 Too Many Requests: rate limit quota exceeded (1000 requests per minute)",
+        "relevance": 0.9,
+        "data_origin": "incident_bundle",
+        "tool_name": "log_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "level": "ERROR",
+          "has_stack_trace": false
+        }
+      },
+      {
+        "evidence_id": "EV-002",
+        "source": "error_logs",
+        "component": "carrier_api_connector",
+        "timestamp": "2026-12-20T14:20:00Z",
+        "description": "[ERROR] Circuit breaker opened after sustained throttling from upstream carrier API",
+        "content": "Circuit breaker opened after sustained throttling from upstream carrier API",
+        "relevance": 0.9,
+        "data_origin": "incident_bundle",
+        "tool_name": "log_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "level": "ERROR",
+          "has_stack_trace": false
+        }
+      },
+      {
+        "evidence_id": "EV-003",
+        "source": "metrics",
+        "component": "carrier_api_connector",
+        "timestamp": "2026-12-20T14:21:00Z",
+        "description": "Metric http_429_rate_percent=64.0 % (exceeds expected_max=2.0)",
+        "content": "Metric http_429_rate_percent=64.0 % (exceeds expected_max=2.0)",
+        "relevance": 0.88,
+        "data_origin": "incident_bundle",
+        "tool_name": "metrics_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "metric_name": "http_429_rate_percent",
+          "value": 64.0,
+          "expected_max": 2.0,
+          "expected_min": null,
+          "breached": true,
+          "breach_ratio": 32.0
+        }
+      },
+      {
+        "evidence_id": "EV-004",
+        "source": "metrics",
+        "component": "carrier_api_connector",
+        "timestamp": "2026-12-20T14:19:00Z",
+        "description": "Metric api_requests_per_minute=2400.0 (exceeds expected_max=1000.0)",
+        "content": "Metric api_requests_per_minute=2400.0 (exceeds expected_max=1000.0)",
+        "relevance": 0.88,
+        "data_origin": "incident_bundle",
+        "tool_name": "metrics_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "metric_name": "api_requests_per_minute",
+          "value": 2400.0,
+          "expected_max": 1000.0,
+          "expected_min": null,
+          "breached": true,
+          "breach_ratio": 2.4
+        }
+      },
+      {
+        "evidence_id": "EV-005",
+        "source": "dependencies",
+        "component": "partner_tracking_api",
+        "timestamp": null,
+        "description": "Dependency topology (1 edges): carrier_api_connector -> partner_tracking_api",
+        "content": "Dependency topology (1 edges): carrier_api_connector -> partner_tracking_api",
+        "relevance": 0.65,
+        "data_origin": "incident_bundle",
+        "tool_name": "metadata_reader",
+        "masked_fields": [],
+        "flags": [
+          "missing_timestamp"
+        ],
+        "metadata": {
+          "edge_count": 1
+        }
+      }
+    ],
+    "dependency_analysis": {
+      "upstream_dependencies": {
+        "carrier_api_connector": [],
+        "partner_tracking_api": [
+          "carrier_api_connector"
+        ]
+      },
+      "downstream_dependencies": {
+        "carrier_api_connector": [
+          "partner_tracking_api"
+        ],
+        "partner_tracking_api": []
+      },
+      "affected_components": [
+        "carrier_api_connector",
+        "partner_tracking_api"
+      ],
+      "first_affected_component": "carrier_api_connector",
+      "propagation_order": [
+        "carrier_api_connector",
+        "partner_tracking_api"
+      ],
+      "cycles_detected": [],
+      "has_cycle": false,
+      "isolated_components": []
+    },
+    "contradictions": [],
+    "duplicate_evidence_skipped": 5,
+    "prompt_injections_flagged": 0,
+    "secrets_masked_count": 0,
+    "playbook_used": "api_rate_limit_dependency",
+    "missing_sources": [
+      "pipeline_runs"
+    ],
+    "trace": [
+      {
+        "iteration": 1,
+        "stage": "evidence_collection",
+        "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, metadata_reader, incident_history_reader (5 total records, 0 newly added)",
+        "tool_name": "log_reader,metrics_reader,pipeline_reader,config_reader,metadata_reader,incident_history_reader",
+        "reason": "Initial investigation using playbook 'api_rate_limit_dependency' (8 sources)",
+        "new_evidence_count": 5,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003",
+          "EV-004",
+          "EV-005"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-20T17:55:56Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "dependency_tracing",
+        "action": "Traced graph: first_affected=carrier_api_connector, affected=2",
+        "tool_name": "dependency_tracer",
+        "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-20T17:55:56Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "timeline_reconstruction",
+        "action": "Built timeline with 4 timestamped event(s); preserved 1 untimestamped record(s)",
+        "tool_name": "timeline_builder",
+        "reason": "Establish causal ordering without fabricating missing timestamps",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-005"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-20T17:55:56Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "hypothesis_evaluation",
+        "action": "Evaluated 4 hypotheses: 2 supported, 2 inconclusive, 0 unverified, 0 rejected; 0 contradiction(s)",
+        "tool_name": "hypothesis_engine",
+        "reason": "Evaluate playbook 'api_rate_limit_dependency' hypotheses and cross-source contradictions",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003",
+          "EV-002"
+        ],
+        "hypothesis_changed": true,
+        "timestamp": "2026-12-20T17:55:56Z"
+      }
+    ]
+  },
+  "diagnosis": {
+    "symptom": "External carrier API requests failing with HTTP 429 rate-limit throttling",
+    "immediate_failure": "Component 'carrier_api_connector' logged error: [ERROR] External API returned HTTP 429 Too Many Requests: rate limit quota exceeded (1000 requests per minute)",
+    "root_cause": "External or upstream API throttled requests due to exceeded rate limits (HTTP 429) \u2014 Key evidence (EV-001): [ERROR] External API returned HTTP 429 Too Many Requests: rate limit quota exceeded (1000 requests per minute)",
+    "downstream_consequences": [
+      "Component 'partner_tracking_api' is downstream of 'carrier_api_connector' and potentially degraded or stale."
+    ],
+    "causal_chain": [
+      "External or upstream API throttled requests due to exceeded rate limits (HTTP 429)",
+      "Component 'carrier_api_connector' logged error: [ERROR] External API returned HTTP 429 Too Many Requests: rate limit quota exceeded (1000 requests per minute)",
+      "Failure propagated downstream from 'carrier_api_connector' to: partner_tracking_api",
+      "Observed symptom on 'partner_tracking_api': External carrier API requests failing with HTTP 429 rate-limit throttling"
+    ],
+    "confidence": {
+      "score": 0.73,
+      "level": "medium",
+      "explanation": "5 evidence record(s) across 3 source(s) support the diagnosis; missing telemetry (pipeline_runs, change_history_or_git_commits, configurations) limits certainty.",
+      "factors": {
+        "evidence_count": 5,
+        "source_diversity": 3,
+        "supported_hypotheses": 2,
+        "inconclusive_hypotheses": 2,
+        "contradictions": 0,
+        "missing_evidence_count": 3,
+        "used_fallback_class": false,
+        "penalties": {
+          "missing_evidence": -0.18
+        }
+      }
+    },
+    "evidence_ids": [
+      "EV-001",
+      "EV-002",
+      "EV-003"
+    ],
+    "missing_evidence": [
+      "pipeline_runs",
+      "change_history_or_git_commits",
+      "configurations"
+    ],
+    "uncertainties": [
+      "1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates."
+    ],
+    "validation_passed": true,
+    "validation_warnings": []
+  },
+  "execution_metadata": {
+    "tools_called": [
+      "log_reader",
+      "metrics_reader",
+      "pipeline_reader",
+      "config_reader",
+      "git_reader",
+      "metadata_reader",
+      "incident_history_reader"
+    ],
+    "investigation_iterations": 1,
+    "execution_time_seconds": 0.0067,
+    "model_name": "deterministic-engine-v1",
+    "llm_mode": "deterministic_fallback",
+    "prompt_version": "r1-v1.0.0",
+    "random_seed": 42,
+    "token_usage": null,
+    "read_only_enforced": true,
+    "data_origins_used": [
+      "incident_bundle"
+    ],
+    "timestamp": "2026-12-20T17:55:56Z"
+  },
+  "human_readable_report": "# Incident Diagnosis Report \u2014 INC-N06\n\n## 1. Detection Summary\n- **Status:** Confirmed\n- **Confirmed Incident:** Yes\n- **Failure Class:** API Failures, Rate Limits & Dependency Issues (`api_rate_limit_dependency`)\n- **Severity:** HIGH (score: 67.0/100)\n- **First Affected Component:** `carrier_api_connector`\n- **Business Impact:** Production data flow impacted from 'carrier_api_connector' through 1 downstream component(s), including 'partner_tracking_api': External carrier API requests failing with HTTP 429 rate-limit throttling\n- **Reasoning:** Confirmed by 4 failure evidence record(s) across error_logs, metrics. Upstream dependency tracing shifted first affected component from 'partner_tracking_api' to 'carrier_api_connector'.\n\n## 2. Root Cause Diagnosis\n- **Observed Symptom:** External carrier API requests failing with HTTP 429 rate-limit throttling\n- **Immediate Failure:** Component 'carrier_api_connector' logged error: [ERROR] External API returned HTTP 429 Too Many Requests: rate limit quota exceeded (1000 requests per minute)\n- **Root Cause:** External or upstream API throttled requests due to exceeded rate limits (HTTP 429) \u2014 Key evidence (EV-001): [ERROR] External API returned HTTP 429 Too Many Requests: rate limit quota exceeded (1000 requests per minute)\n- **Confidence:** MEDIUM (0.73) \u2014 5 evidence record(s) across 3 source(s) support the diagnosis; missing telemetry (pipeline_runs, change_history_or_git_commits, configurations) limits certainty.\n- **Supporting Evidence IDs:** EV-001, EV-002, EV-003\n\n### Causal Chain\n1. External or upstream API throttled requests due to exceeded rate limits (HTTP 429)\n2. Component 'carrier_api_connector' logged error: [ERROR] External API returned HTTP 429 Too Many Requests: rate limit quota exceeded (1000 requests per minute)\n3. Failure propagated downstream from 'carrier_api_connector' to: partner_tracking_api\n4. Observed symptom on 'partner_tracking_api': External carrier API requests failing with HTTP 429 rate-limit throttling\n\n### Downstream Consequences\n- Component 'partner_tracking_api' is downstream of 'carrier_api_connector' and potentially degraded or stale.\n\n### Missing Evidence\n- pipeline_runs\n- change_history_or_git_commits\n- configurations\n\n### Uncertainties & Advisories\n- 1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.\n\n## 3. Hypotheses Evaluated\n- **HYP-001 [SUPPORTED]** (0.95): External or upstream API throttled requests due to exceeded rate limits (HTTP 429) \u2014 Evidence: EV-001, EV-002, EV-003\n- **HYP-002 [SUPPORTED]** (0.67): External/dependency API is returning server errors (5xx) or timing out \u2014 Evidence: EV-002\n- **HYP-003 [INCONCLUSIVE]** (0.12): Burst traffic or missing retry/backoff logic amplified API request rate beyond configured limits \u2014 Evidence: none\n- **HYP-004 [INCONCLUSIVE]** (0.12): Database connectivity or network failure prevented downstream writes \u2014 Evidence: none\n\n## 4. Reconstructed Timeline\n- `2026-12-20T14:18:00Z` \u2014 **carrier_api_connector** (error_logs): [ERROR] External API returned HTTP 429 Too Many Requests: rate limit quota exceeded (1000 requests per minute) [EV-001]\n- `2026-12-20T14:19:00Z` \u2014 **carrier_api_connector** (metrics): Metric api_requests_per_minute=2400.0 (exceeds expected_max=1000.0) [EV-004]\n- `2026-12-20T14:20:00Z` \u2014 **carrier_api_connector** (error_logs): [ERROR] Circuit breaker opened after sustained throttling from upstream carrier API [EV-002]\n- `2026-12-20T14:21:00Z` \u2014 **carrier_api_connector** (metrics): Metric http_429_rate_percent=64.0 % (exceeds expected_max=2.0) [EV-003]\n\n*Untimestamped evidence preserved without fabricated timestamps:* EV-005\n\n## 5. Execution Metadata\n- **Tools Called:** log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader, incident_history_reader\n- **Investigation Iterations:** 1\n- **Execution Time:** 0.0067s\n- **Model / Mode:** `deterministic-engine-v1` (`deterministic_fallback`)\n- **Read-Only Enforced:** Yes\n- **Prompt / Config Version:** `r1-v1.0.0`\n\n> **Round 1 Scope Notice:** This platform operates strictly read-only. Automated remediation and human-approval workflows are deferred to Round 2.",
+  "round2_hooks": {
+    "remediation_ready": false,
+    "approval_required": true,
+    "status": "round_1_diagnosis_only",
+    "note": "Automated remediation and human-approval workflows are deferred to Round 2."
+  }
+}

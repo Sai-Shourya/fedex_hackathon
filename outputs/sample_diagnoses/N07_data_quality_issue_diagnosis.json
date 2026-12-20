@@ -1,0 +1,419 @@
+{
+  "incident_id": "INC-N07",
+  "detection": {
+    "is_incident": true,
+    "classification_status": "confirmed",
+    "failure_class": "data_quality_source_condition",
+    "failure_class_display_name": "Data-Quality or Unexpected Source-Data Condition",
+    "failure_class_score": 0.96,
+    "candidate_failure_classes": [
+      {
+        "failure_class": "data_quality_source_condition",
+        "display_name": "Data-Quality or Unexpected Source-Data Condition",
+        "raw_score": 29.8,
+        "matched_signals": [
+          "alert_type:data_quality",
+          "data quality",
+          "duplicate",
+          "duplicates",
+          "duplicate key",
+          "null value",
+          "unexpected null",
+          "corrupt",
+          "negative weight",
+          "uniqueness violation"
+        ],
+        "normalized_score": 1.0
+      }
+    ],
+    "severity": "high",
+    "severity_score": 59.0,
+    "severity_breakdown": {
+      "environment": {
+        "value": "production",
+        "points": 20.0
+      },
+      "alert_severity": {
+        "points": 10.0
+      },
+      "affected_components": {
+        "count": 3,
+        "points": 12.0
+      },
+      "downstream_nodes": {
+        "count": 2,
+        "points": 8.0
+      },
+      "business_impact_keywords": {
+        "matched": [
+          "billing"
+        ],
+        "points": 9.0
+      }
+    },
+    "first_affected_component": "manifest_source_feed",
+    "business_impact": "Production data flow impacted from 'manifest_source_feed' through 2 downstream component(s), including 'billing_reconciliation': Data quality checks failed: duplicate tracking IDs and unexpected null weights detected",
+    "detection_reasoning": "Confirmed by 3 failure evidence record(s) across error_logs, metrics, source_data. Upstream dependency tracing shifted first affected component from 'billing_reconciliation' to 'manifest_source_feed'.",
+    "supporting_evidence_ids": [
+      "EV-001",
+      "EV-002",
+      "EV-003"
+    ],
+    "alert_groups": [
+      {
+        "group_id": "GRP-001",
+        "primary_component": "billing_reconciliation",
+        "alert_count": 1,
+        "alert_types": [
+          "data_quality"
+        ],
+        "alert_messages": [
+          "Data quality checks failed: duplicate tracking IDs and unexpected null weights detected"
+        ],
+        "correlation_reason": "Single incoming alert",
+        "is_primary_incident_group": true
+      }
+    ],
+    "multiple_unrelated_alerts_detected": false
+  },
+  "investigation": {
+    "hypotheses": [
+      {
+        "hypothesis_id": "HYP-001",
+        "description": "Source dataset contains unexpected duplicates, nulls, invalid domain values, or corrupt records",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.95,
+        "reasoning": "Supported by 3 evidence record(s) across error_logs, metrics, source_data.",
+        "source_playbook": "data_quality_source_condition"
+      },
+      {
+        "hypothesis_id": "HYP-002",
+        "description": "Source feed delivered an anomalous record count (spike or drop) violating baseline expectations",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "data_quality_source_condition"
+      },
+      {
+        "hypothesis_id": "HYP-004",
+        "description": "Database connectivity or network failure prevented downstream writes",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "baseline_check"
+      },
+      {
+        "hypothesis_id": "HYP-003",
+        "description": "Data quality validation thresholds were overly strict or misconfigured",
+        "status": "unverified",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.05,
+        "reasoning": "Expected evidence sources (configuration, change_history) were unavailable to test this hypothesis.",
+        "source_playbook": "data_quality_source_condition"
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-20T14:58:00Z",
+        "event": "Source 'manifest_source_feed' | records=52000 | null_ratio=18.50% | duplicates=4200 | anomalies=duplicate key tracking_id, negative weight values, unexpected null package_weight | Manifest feed contained 4200 duplicate keys and corrupt negative weight values",
+        "component": "manifest_source_feed",
+        "source": "source_data",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T15:00:00Z",
+        "event": "[ERROR] Data quality check failed: uniqueness violation (4200 duplicate records) and unexpected null value rate 18.5%",
+        "component": "dq_validator",
+        "source": "error_logs",
+        "evidence_ids": [
+          "EV-001"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T15:00:00Z",
+        "event": "Metric duplicate_record_count=4200.0 (exceeds expected_max=0.0)",
+        "component": "manifest_source_feed",
+        "source": "metrics",
+        "evidence_ids": [
+          "EV-002"
+        ]
+      }
+    ],
+    "untimestamped_evidence_ids": [
+      "EV-004"
+    ],
+    "affected_components": [
+      "manifest_source_feed",
+      "dq_validator",
+      "billing_reconciliation"
+    ],
+    "evidence": [
+      {
+        "evidence_id": "EV-001",
+        "source": "error_logs",
+        "component": "dq_validator",
+        "timestamp": "2026-12-20T15:00:00Z",
+        "description": "[ERROR] Data quality check failed: uniqueness violation (4200 duplicate records) and unexpected null value rate 18.5%",
+        "content": "Data quality check failed: uniqueness violation (4200 duplicate records) and unexpected null value rate 18.5%",
+        "relevance": 0.9,
+        "data_origin": "incident_bundle",
+        "tool_name": "log_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "level": "ERROR",
+          "has_stack_trace": false
+        }
+      },
+      {
+        "evidence_id": "EV-002",
+        "source": "metrics",
+        "component": "manifest_source_feed",
+        "timestamp": "2026-12-20T15:00:00Z",
+        "description": "Metric duplicate_record_count=4200.0 (exceeds expected_max=0.0)",
+        "content": "Metric duplicate_record_count=4200.0 (exceeds expected_max=0.0)",
+        "relevance": 0.88,
+        "data_origin": "incident_bundle",
+        "tool_name": "metrics_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "metric_name": "duplicate_record_count",
+          "value": 4200.0,
+          "expected_max": 0.0,
+          "expected_min": null,
+          "breached": true,
+          "breach_ratio": null
+        }
+      },
+      {
+        "evidence_id": "EV-003",
+        "source": "source_data",
+        "component": "manifest_source_feed",
+        "timestamp": "2026-12-20T14:58:00Z",
+        "description": "Source 'manifest_source_feed' | records=52000 | null_ratio=18.50% | duplicates=4200 | anomalies=duplicate key tracking_id, negative weight values, unexpected null package_weight | Manifest feed contained 4200 duplicate keys and corrupt negative weight values",
+        "content": "Source 'manifest_source_feed' | records=52000 | null_ratio=18.50% | duplicates=4200 | anomalies=duplicate key tracking_id, negative weight values, unexpected null package_weight | Manifest feed contained 4200 duplicate keys and corrupt negative weight values",
+        "relevance": 0.88,
+        "data_origin": "incident_bundle",
+        "tool_name": "metadata_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "source_name": "manifest_source_feed",
+          "has_anomaly": true,
+          "duplicate_count": 4200,
+          "null_ratio": 0.185
+        }
+      },
+      {
+        "evidence_id": "EV-004",
+        "source": "dependencies",
+        "component": "billing_reconciliation",
+        "timestamp": null,
+        "description": "Dependency topology (2 edges): manifest_source_feed -> dq_validator, dq_validator -> billing_reconciliation",
+        "content": "Dependency topology (2 edges): manifest_source_feed -> dq_validator, dq_validator -> billing_reconciliation",
+        "relevance": 0.65,
+        "data_origin": "incident_bundle",
+        "tool_name": "metadata_reader",
+        "masked_fields": [],
+        "flags": [
+          "missing_timestamp"
+        ],
+        "metadata": {
+          "edge_count": 2
+        }
+      }
+    ],
+    "dependency_analysis": {
+      "upstream_dependencies": {
+        "billing_reconciliation": [
+          "dq_validator",
+          "manifest_source_feed"
+        ],
+        "dq_validator": [
+          "manifest_source_feed"
+        ],
+        "manifest_source_feed": []
+      },
+      "downstream_dependencies": {
+        "billing_reconciliation": [],
+        "dq_validator": [
+          "billing_reconciliation"
+        ],
+        "manifest_source_feed": [
+          "dq_validator",
+          "billing_reconciliation"
+        ]
+      },
+      "affected_components": [
+        "manifest_source_feed",
+        "dq_validator",
+        "billing_reconciliation"
+      ],
+      "first_affected_component": "manifest_source_feed",
+      "propagation_order": [
+        "manifest_source_feed",
+        "dq_validator",
+        "billing_reconciliation"
+      ],
+      "cycles_detected": [],
+      "has_cycle": false,
+      "isolated_components": []
+    },
+    "contradictions": [],
+    "duplicate_evidence_skipped": 4,
+    "prompt_injections_flagged": 0,
+    "secrets_masked_count": 0,
+    "playbook_used": "data_quality_source_condition",
+    "missing_sources": [
+      "pipeline_runs"
+    ],
+    "trace": [
+      {
+        "iteration": 1,
+        "stage": "evidence_collection",
+        "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, metadata_reader (4 total records, 0 newly added)",
+        "tool_name": "log_reader,metrics_reader,pipeline_reader,config_reader,metadata_reader",
+        "reason": "Initial investigation using playbook 'data_quality_source_condition' (8 sources)",
+        "new_evidence_count": 4,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003",
+          "EV-004"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-20T17:55:56Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "dependency_tracing",
+        "action": "Traced graph: first_affected=manifest_source_feed, affected=3",
+        "tool_name": "dependency_tracer",
+        "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-20T17:55:56Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "timeline_reconstruction",
+        "action": "Built timeline with 3 timestamped event(s); preserved 1 untimestamped record(s)",
+        "tool_name": "timeline_builder",
+        "reason": "Establish causal ordering without fabricating missing timestamps",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-004"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-20T17:55:56Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "hypothesis_evaluation",
+        "action": "Evaluated 4 hypotheses: 1 supported, 2 inconclusive, 1 unverified, 0 rejected; 0 contradiction(s)",
+        "tool_name": "hypothesis_engine",
+        "reason": "Evaluate playbook 'data_quality_source_condition' hypotheses and cross-source contradictions",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003"
+        ],
+        "hypothesis_changed": true,
+        "timestamp": "2026-12-20T17:55:56Z"
+      }
+    ]
+  },
+  "diagnosis": {
+    "symptom": "Data quality checks failed: duplicate tracking IDs and unexpected null weights detected",
+    "immediate_failure": "Component 'dq_validator' logged error: [ERROR] Data quality check failed: uniqueness violation (4200 duplicate records) and unexpected null value rate 18.5%",
+    "root_cause": "Source dataset contains unexpected duplicates, nulls, invalid domain values, or corrupt records \u2014 Key evidence (EV-003): Source 'manifest_source_feed' | records=52000 | null_ratio=18.50% | duplicates=4200 | anomalies=duplicate key tracking_id, negative weight values, unexpected null package_weight | Manifest feed contained 4200 duplicate keys and corrupt negative weight values",
+    "downstream_consequences": [
+      "Component 'dq_validator' is downstream of 'manifest_source_feed' and potentially degraded or stale.",
+      "Component 'billing_reconciliation' is downstream of 'manifest_source_feed' and potentially degraded or stale."
+    ],
+    "causal_chain": [
+      "Source 'manifest_source_feed' | records=52000 | null_ratio=18.50% | duplicates=4200 | anomalies=duplicate key tracking_id, negative weight values, unexpected null package_weight | Manifest feed contained 4200 duplicate keys and corrupt negative weight values [EV-003]",
+      "Component 'dq_validator' logged error: [ERROR] Data quality check failed: uniqueness violation (4200 duplicate records) and unexpected null value rate 18.5%",
+      "Failure propagated downstream from 'manifest_source_feed' to: dq_validator, billing_reconciliation",
+      "Observed symptom on 'billing_reconciliation': Data quality checks failed: duplicate tracking IDs and unexpected null weights detected"
+    ],
+    "confidence": {
+      "score": 0.78,
+      "level": "high",
+      "explanation": "4 evidence record(s) across 4 source(s) support the diagnosis; missing telemetry (pipeline_runs, change_history_or_git_commits, configurations) limits certainty.",
+      "factors": {
+        "evidence_count": 4,
+        "source_diversity": 4,
+        "supported_hypotheses": 1,
+        "inconclusive_hypotheses": 2,
+        "contradictions": 0,
+        "missing_evidence_count": 3,
+        "used_fallback_class": false,
+        "penalties": {
+          "missing_evidence": -0.18
+        }
+      }
+    },
+    "evidence_ids": [
+      "EV-001",
+      "EV-002",
+      "EV-003"
+    ],
+    "missing_evidence": [
+      "pipeline_runs",
+      "change_history_or_git_commits",
+      "configurations"
+    ],
+    "uncertainties": [
+      "1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates."
+    ],
+    "validation_passed": true,
+    "validation_warnings": []
+  },
+  "execution_metadata": {
+    "tools_called": [
+      "log_reader",
+      "metrics_reader",
+      "pipeline_reader",
+      "config_reader",
+      "git_reader",
+      "metadata_reader",
+      "incident_history_reader"
+    ],
+    "investigation_iterations": 1,
+    "execution_time_seconds": 0.003,
+    "model_name": "deterministic-engine-v1",
+    "llm_mode": "deterministic_fallback",
+    "prompt_version": "r1-v1.0.0",
+    "random_seed": 42,
+    "token_usage": null,
+    "read_only_enforced": true,
+    "data_origins_used": [
+      "incident_bundle"
+    ],
+    "timestamp": "2026-12-20T17:55:56Z"
+  },
+  "human_readable_report": "# Incident Diagnosis Report \u2014 INC-N07\n\n## 1. Detection Summary\n- **Status:** Confirmed\n- **Confirmed Incident:** Yes\n- **Failure Class:** Data-Quality or Unexpected Source-Data Condition (`data_quality_source_condition`)\n- **Severity:** HIGH (score: 59.0/100)\n- **First Affected Component:** `manifest_source_feed`\n- **Business Impact:** Production data flow impacted from 'manifest_source_feed' through 2 downstream component(s), including 'billing_reconciliation': Data quality checks failed: duplicate tracking IDs and unexpected null weights detected\n- **Reasoning:** Confirmed by 3 failure evidence record(s) across error_logs, metrics, source_data. Upstream dependency tracing shifted first affected component from 'billing_reconciliation' to 'manifest_source_feed'.\n\n## 2. Root Cause Diagnosis\n- **Observed Symptom:** Data quality checks failed: duplicate tracking IDs and unexpected null weights detected\n- **Immediate Failure:** Component 'dq_validator' logged error: [ERROR] Data quality check failed: uniqueness violation (4200 duplicate records) and unexpected null value rate 18.5%\n- **Root Cause:** Source dataset contains unexpected duplicates, nulls, invalid domain values, or corrupt records \u2014 Key evidence (EV-003): Source 'manifest_source_feed' | records=52000 | null_ratio=18.50% | duplicates=4200 | anomalies=duplicate key tracking_id, negative weight values, unexpected null package_weight | Manifest feed contained 4200 duplicate keys and corrupt negative weight values\n- **Confidence:** HIGH (0.78) \u2014 4 evidence record(s) across 4 source(s) support the diagnosis; missing telemetry (pipeline_runs, change_history_or_git_commits, configurations) limits certainty.\n- **Supporting Evidence IDs:** EV-001, EV-002, EV-003\n\n### Causal Chain\n1. Source 'manifest_source_feed' | records=52000 | null_ratio=18.50% | duplicates=4200 | anomalies=duplicate key tracking_id, negative weight values, unexpected null package_weight | Manifest feed contained 4200 duplicate keys and corrupt negative weight values [EV-003]\n2. Component 'dq_validator' logged error: [ERROR] Data quality check failed: uniqueness violation (4200 duplicate records) and unexpected null value rate 18.5%\n3. Failure propagated downstream from 'manifest_source_feed' to: dq_validator, billing_reconciliation\n4. Observed symptom on 'billing_reconciliation': Data quality checks failed: duplicate tracking IDs and unexpected null weights detected\n\n### Downstream Consequences\n- Component 'dq_validator' is downstream of 'manifest_source_feed' and potentially degraded or stale.\n- Component 'billing_reconciliation' is downstream of 'manifest_source_feed' and potentially degraded or stale.\n\n### Missing Evidence\n- pipeline_runs\n- change_history_or_git_commits\n- configurations\n\n### Uncertainties & Advisories\n- 1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.\n\n## 3. Hypotheses Evaluated\n- **HYP-001 [SUPPORTED]** (0.95): Source dataset contains unexpected duplicates, nulls, invalid domain values, or corrupt records \u2014 Evidence: EV-001, EV-002, EV-003\n- **HYP-002 [INCONCLUSIVE]** (0.12): Source feed delivered an anomalous record count (spike or drop) violating baseline expectations \u2014 Evidence: none\n- **HYP-004 [INCONCLUSIVE]** (0.12): Database connectivity or network failure prevented downstream writes \u2014 Evidence: none\n- **HYP-003 [UNVERIFIED]** (0.05): Data quality validation thresholds were overly strict or misconfigured \u2014 Evidence: none\n\n## 4. Reconstructed Timeline\n- `2026-12-20T14:58:00Z` \u2014 **manifest_source_feed** (source_data): Source 'manifest_source_feed' | records=52000 | null_ratio=18.50% | duplicates=4200 | anomalies=duplicate key tracking_id, negative weight values, unexpected null package_weight | Manifest feed contained 4200 duplicate keys and corrupt negative weight values [EV-003]\n- `2026-12-20T15:00:00Z` \u2014 **dq_validator** (error_logs): [ERROR] Data quality check failed: uniqueness violation (4200 duplicate records) and unexpected null value rate 18.5% [EV-001]\n- `2026-12-20T15:00:00Z` \u2014 **manifest_source_feed** (metrics): Metric duplicate_record_count=4200.0 (exceeds expected_max=0.0) [EV-002]\n\n*Untimestamped evidence preserved without fabricated timestamps:* EV-004\n\n## 5. Execution Metadata\n- **Tools Called:** log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader, incident_history_reader\n- **Investigation Iterations:** 1\n- **Execution Time:** 0.0030s\n- **Model / Mode:** `deterministic-engine-v1` (`deterministic_fallback`)\n- **Read-Only Enforced:** Yes\n- **Prompt / Config Version:** `r1-v1.0.0`\n\n> **Round 1 Scope Notice:** This platform operates strictly read-only. Automated remediation and human-approval workflows are deferred to Round 2.",
+  "round2_hooks": {
+    "remediation_ready": false,
+    "approval_required": true,
+    "status": "round_1_diagnosis_only",
+    "note": "Automated remediation and human-approval workflows are deferred to Round 2."
+  }
+}

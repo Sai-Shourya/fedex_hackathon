@@ -1,0 +1,53 @@
+{
+  "test_case_id": "N09",
+  "test_case_name": "Application-code defect",
+  "description": "Recent Git commit introduced an unhandled AttributeError / NullPointer regression causing HTTP 500 crashes.",
+  "expected_behavior": {
+    "detection": { "is_incident": true, "classification_status": "confirmed", "first_affected_component": "label_generator_service" },
+    "failure_class": "app_or_framework_defect",
+    "severity_allowed": ["high", "critical"],
+    "investigation": { "min_evidence": 3, "require_supported_hypothesis": true, "require_timeline": true },
+    "diagnosis": { "require_evidence_ids": true, "require_causal_chain": true }
+  },
+  "input": {
+    "incident_id": "INC-N09",
+    "timestamp": "2026-12-20T17:15:00Z",
+    "alert": {
+      "type": "exception_spike",
+      "severity": "critical",
+      "component": "label_generator_service",
+      "message": "Spike in unhandled exceptions (500 Internal Server Error) on label generation"
+    },
+    "platform": { "name": "shipping_app_platform", "environment": "production" },
+    "components": [
+      { "name": "label_generator_service", "type": "application" },
+      { "name": "checkout_portal", "type": "dashboard" }
+    ],
+    "dependencies": [
+      { "source": "label_generator_service", "target": "checkout_portal" }
+    ],
+    "logs": [
+      {
+        "timestamp": "2026-12-20T17:08:00Z",
+        "component": "label_generator_service",
+        "level": "ERROR",
+        "message": "Unhandled exception AttributeError: 'NoneType' object has no attribute 'postal_code' — 500 Internal Server Error",
+        "stack_trace": "Traceback (most recent call last):\n  File 'label_service.py', line 142, in build_label\n    code = address.postal_code"
+      }
+    ],
+    "git_commits": [
+      {
+        "commit_id": "f4c912d7e01a",
+        "timestamp": "2026-12-20T17:00:00Z",
+        "component": "label_generator_service",
+        "author": "app-dev",
+        "message": "Refactor build_label address parsing without null guard causing AttributeError regression",
+        "files_changed": ["src/label_service.py"],
+        "diff_summary": "Removed `if address is None` check before reading postal_code"
+      }
+    ],
+    "metrics": [
+      { "name": "http_500_error_rate", "component": "label_generator_service", "value": 28.4, "expected_max": 0.5, "unit": "%", "timestamp": "2026-12-20T17:10:00Z" }
+    ]
+  }
+}

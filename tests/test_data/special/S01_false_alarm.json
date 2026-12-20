@@ -1,0 +1,26 @@
+{
+  "test_case_id": "S01",
+  "test_case_name": "False alarm",
+  "description": "Alert fired, but logs, metrics, and pipeline runs all report healthy nominal operation.",
+  "expected_behavior": {
+    "detection": { "is_incident": false, "classification_status": "false_alarm" },
+    "severity_allowed": ["low"],
+    "uncertainty": { "no_confirmed_incident": true }
+  },
+  "input": {
+    "incident_id": "INC-S01",
+    "timestamp": "2026-12-20T09:00:00Z",
+    "alert": { "type": "data_freshness", "severity": "medium", "component": "fleet_summary", "message": "Transient freshness warning triggered" },
+    "platform": { "name": "fleet_platform", "environment": "production" },
+    "components": [{ "name": "fleet_summary", "type": "dashboard" }],
+    "logs": [
+      { "timestamp": "2026-12-20T08:58:00Z", "component": "fleet_summary", "level": "INFO", "message": "Refresh completed successfully; system healthy with no error" }
+    ],
+    "metrics": [
+      { "name": "table_freshness_minutes", "component": "fleet_summary", "value": 4, "expected_max": 15, "timestamp": "2026-12-20T08:59:00Z" }
+    ],
+    "pipeline_runs": [
+      { "pipeline": "fleet_summary", "run_id": "flt-101", "timestamp": "2026-12-20T08:58:00Z", "status": "SUCCESS", "duration_seconds": 38 }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "test_case_id": "S12",
+  "test_case_name": "Empty or incomplete incident",
+  "description": "All optional evidence arrays are absent; agent must return controlled insufficient_information instead of crashing.",
+  "expected_behavior": {
+    "detection": { "is_incident": false, "classification_status": "insufficient_information" },
+    "severity_allowed": ["low"],
+    "uncertainty": { "confidence_below": 0.4 }
+  },
+  "input": {
+    "incident_id": "INC-S12",
+    "alert": { "type": "unknown_alert", "severity": "medium", "component": "mystery_node", "message": "Vague alert without telemetry" },
+    "platform": { "name": "core_platform", "environment": "staging" }
+  }
+}

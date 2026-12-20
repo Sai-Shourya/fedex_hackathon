@@ -1,0 +1,66 @@
+# Severity Evaluation Rules
+# Transparent, deterministic scoring model for Round 1 Incident Detection.
+# Score range: 0 - 100
+#   Critical: >= 75
+#   High:     >= 55
+#   Medium:   >= 30
+#   Low:      <  30
+# False alarms / insufficient information override severity to "low" (informational).
+
+thresholds:
+  critical: 75
+  high: 55
+  medium: 30
+  low: 0
+
+environment_weights:
+  production: 20
+  prod: 20
+  staging: 10
+  preprod: 12
+  uat: 8
+  development: 3
+  dev: 3
+  test: 2
+
+alert_severity_weights:
+  critical: 25
+  high: 18
+  medium: 10
+  low: 4
+  info: 0
+
+sla_breach_bonus: 22
+
+metric_breach_scoring:
+  ratio_gte_3x: 18
+  ratio_gte_2x: 12
+  ratio_gt_1x: 7
+
+affected_components_scoring:
+  gte_5: 18
+  gte_3: 12
+  gte_2: 7
+  eq_1: 3
+
+downstream_impact_scoring:
+  customer_facing_or_executive_keywords:
+    - revenue
+    - billing
+    - customer
+    - sla
+    - shipment_tracking
+    - delivery
+    - checkout
+    - executive
+    - compliance
+    - regulatory
+    - settlement
+    - finance
+  business_impact_keyword_bonus: 15
+  per_downstream_node: 4
+  max_downstream_node_bonus: 16
+
+status_overrides:
+  false_alarm: "low"
+  insufficient_information: "low"

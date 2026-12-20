@@ -1,0 +1,16 @@
+{
+  "test_case_id": "S16",
+  "test_case_name": "Malformed JSON",
+  "description": "Invalid payload missing mandatory platform field and containing wrong data types for metrics.value and severity.",
+  "is_malformed_test": true,
+  "expected_behavior": {
+    "validation": { "must_reject": true, "http_status": 422 }
+  },
+  "input": {
+    "incident_id": "",
+    "alert": { "type": "data_freshness", "severity": "extreme_invalid_level", "component": "" },
+    "metrics": [
+      { "name": "cpu", "value": "not-a-number" }
+    ]
+  }
+}

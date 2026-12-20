@@ -1,0 +1,44 @@
+{
+  "test_case_id": "N03",
+  "test_case_name": "SQL transformation error",
+  "description": "dbt transformation query failed due to an unrecognized column identifier after a recent SQL commit.",
+  "expected_behavior": {
+    "detection": { "is_incident": true, "classification_status": "confirmed", "first_affected_component": "transit_metrics_dbt" },
+    "failure_class": "sql_or_transformation_error",
+    "severity_allowed": ["medium", "high", "critical"],
+    "investigation": { "min_evidence": 3, "require_supported_hypothesis": true, "require_timeline": true },
+    "diagnosis": { "require_evidence_ids": true, "require_causal_chain": true }
+  },
+  "input": {
+    "incident_id": "INC-N03",
+    "timestamp": "2026-12-20T11:20:00Z",
+    "alert": {
+      "type": "sql_error",
+      "severity": "high",
+      "component": "delivery_kpi_mart",
+      "message": "Delivery KPI mart build failed; downstream executive report delayed"
+    },
+    "platform": { "name": "analytics_warehouse", "environment": "production" },
+    "components": [
+      { "name": "raw_events", "type": "database" },
+      { "name": "transit_metrics_dbt", "type": "transformation" },
+      { "name": "delivery_kpi_mart", "type": "dashboard" }
+    ],
+    "dependencies": [
+      { "source": "raw_events", "target": "transit_metrics_dbt" },
+      { "source": "transit_metrics_dbt", "target": "delivery_kpi_mart" }
+    ],
+    "logs": [
+      { "timestamp": "2026-12-20T11:12:00Z", "component": "transit_metrics_dbt", "level": "ERROR", "message": "SQL error SQLSTATE 42703: Unrecognized name: hub_dwell_mins; column not found in model transit_summary" }
+    ],
+    "metrics": [
+      { "name": "dbt_model_error_count", "component": "transit_metrics_dbt", "value": 3, "expected_max": 0, "timestamp": "2026-12-20T11:15:00Z" }
+    ],
+    "pipeline_runs": [
+      { "pipeline": "transit_metrics_dbt", "run_id": "dbt-912", "timestamp": "2026-12-20T11:12:00Z", "status": "FAILED", "error_message": "dbt run failed: query failed with unknown column hub_dwell_mins" }
+    ],
+    "git_commits": [
+      { "commit_id": "a9f31c2e8b44", "timestamp": "2026-12-20T10:50:00Z", "component": "transit_metrics_dbt", "author": "data-eng", "message": "Update SQL transformation query to compute average hub dwell", "files_changed": ["models/transit_summary.sql"], "diff_summary": "SELECT hub_dwell_mins FROM raw_events" }
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "test_case_id": "S14",
+  "test_case_name": "Cyclic dependencies",
+  "description": "Dependency graph contains a cycle A -> B -> C -> A; tracer must detect the cycle and terminate cleanly.",
+  "expected_behavior": {
+    "investigation": { "has_cycle": true }
+  },
+  "input": {
+    "incident_id": "INC-S14",
+    "timestamp": "2026-12-20T14:00:00Z",
+    "alert": { "type": "pipeline_failure", "severity": "high", "component": "service_c", "message": "Cyclic workflow stalled" },
+    "platform": { "name": "cyclic_platform", "environment": "production" },
+    "components": [
+      { "name": "service_a", "type": "service" },
+      { "name": "service_b", "type": "service" },
+      { "name": "service_c", "type": "service" }
+    ],
+    "dependencies": [
+      { "source": "service_a", "target": "service_b" },
+      { "source": "service_b", "target": "service_c" },
+      { "source": "service_c", "target": "service_a" }
+    ],
+    "logs": [
+      { "timestamp": "2026-12-20T13:55:00Z", "component": "service_a", "level": "ERROR", "message": "Pipeline failed: job timeout waiting on downstream lock" }
+    ]
+  }
+}

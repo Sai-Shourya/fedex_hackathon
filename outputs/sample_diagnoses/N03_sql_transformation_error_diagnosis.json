@@ -1,0 +1,471 @@
+{
+  "incident_id": "INC-N03",
+  "detection": {
+    "is_incident": true,
+    "classification_status": "confirmed",
+    "failure_class": "sql_or_transformation_error",
+    "failure_class_display_name": "SQL or Transformation Error",
+    "failure_class_score": 0.96,
+    "candidate_failure_classes": [
+      {
+        "failure_class": "sql_or_transformation_error",
+        "display_name": "SQL or Transformation Error",
+        "raw_score": 19.6,
+        "matched_signals": [
+          "alert_type:sql_error",
+          "sql error",
+          "unknown column",
+          "column not found",
+          "unrecognized name",
+          "dbt run failed",
+          "query failed",
+          "sqlstate"
+        ],
+        "normalized_score": 1.0
+      }
+    ],
+    "severity": "high",
+    "severity_score": 64.0,
+    "severity_breakdown": {
+      "environment": {
+        "value": "production",
+        "points": 20.0
+      },
+      "alert_severity": {
+        "points": 18.0
+      },
+      "affected_components": {
+        "count": 2,
+        "points": 7.0
+      },
+      "downstream_nodes": {
+        "count": 1,
+        "points": 4.0
+      },
+      "business_impact_keywords": {
+        "matched": [
+          "delivery",
+          "executive"
+        ],
+        "points": 15.0
+      }
+    },
+    "first_affected_component": "transit_metrics_dbt",
+    "business_impact": "Production data flow impacted from 'transit_metrics_dbt' through 1 downstream component(s), including 'delivery_kpi_mart': Delivery KPI mart build failed; downstream executive report delayed",
+    "detection_reasoning": "Confirmed by 3 failure evidence record(s) across error_logs, metrics, pipeline_execution_history. Upstream dependency tracing shifted first affected component from 'delivery_kpi_mart' to 'transit_metrics_dbt'.",
+    "supporting_evidence_ids": [
+      "EV-001",
+      "EV-002",
+      "EV-003"
+    ],
+    "alert_groups": [
+      {
+        "group_id": "GRP-001",
+        "primary_component": "delivery_kpi_mart",
+        "alert_count": 1,
+        "alert_types": [
+          "sql_error"
+        ],
+        "alert_messages": [
+          "Delivery KPI mart build failed; downstream executive report delayed"
+        ],
+        "correlation_reason": "Single incoming alert",
+        "is_primary_incident_group": true
+      }
+    ],
+    "multiple_unrelated_alerts_detected": false
+  },
+  "investigation": {
+    "hypotheses": [
+      {
+        "hypothesis_id": "HYP-001",
+        "description": "Transformation SQL references a missing, renamed, or invalid column/table identifier",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-001",
+          "EV-003",
+          "EV-004"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.95,
+        "reasoning": "Supported by 3 evidence record(s) across error_logs, git_commits, pipeline_execution_history.",
+        "source_playbook": "sql_or_transformation_error"
+      },
+      {
+        "hypothesis_id": "HYP-002",
+        "description": "Transformation hit a runtime SQL error such as division by zero, type cast failure, or bad syntax",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-001",
+          "EV-003"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.95,
+        "reasoning": "Supported by 2 evidence record(s) across error_logs, pipeline_execution_history.",
+        "source_playbook": "sql_or_transformation_error"
+      },
+      {
+        "hypothesis_id": "HYP-003",
+        "description": "A recent SQL/dbt change introduced a broken transformation query",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003",
+          "EV-004",
+          "EV-005"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.95,
+        "reasoning": "Supported by 5 evidence record(s) across dependencies, error_logs, git_commits, metrics, pipeline_execution_history.",
+        "source_playbook": "sql_or_transformation_error"
+      },
+      {
+        "hypothesis_id": "HYP-004",
+        "description": "Recent deployment or code change directly caused the failure",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-004",
+          "EV-001",
+          "EV-003"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.78,
+        "reasoning": "Change component and technical details overlap with observed runtime failure evidence.",
+        "source_playbook": "sql_or_transformation_error"
+      },
+      {
+        "hypothesis_id": "HYP-005",
+        "description": "Database connectivity or network failure prevented downstream writes",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "baseline_check"
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-20T10:50:00Z",
+        "event": "Commit a9f31c2e8b by data-eng: Update SQL transformation query to compute average hub dwell",
+        "component": "transit_metrics_dbt",
+        "source": "git_commits",
+        "evidence_ids": [
+          "EV-004"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T11:12:00Z",
+        "event": "[ERROR] SQL error SQLSTATE 42703: Unrecognized name: hub_dwell_mins; column not found in model transit_summary",
+        "component": "transit_metrics_dbt",
+        "source": "error_logs",
+        "evidence_ids": [
+          "EV-001"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T11:12:00Z",
+        "event": "Pipeline run 'transit_metrics_dbt' status=FAILED | run_id=dbt-912 | error=dbt run failed: query failed with unknown column hub_dwell_mins",
+        "component": "transit_metrics_dbt",
+        "source": "pipeline_execution_history",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T11:15:00Z",
+        "event": "Metric dbt_model_error_count=3.0 (exceeds expected_max=0.0)",
+        "component": "transit_metrics_dbt",
+        "source": "metrics",
+        "evidence_ids": [
+          "EV-002"
+        ]
+      }
+    ],
+    "untimestamped_evidence_ids": [
+      "EV-005"
+    ],
+    "affected_components": [
+      "transit_metrics_dbt",
+      "delivery_kpi_mart"
+    ],
+    "evidence": [
+      {
+        "evidence_id": "EV-001",
+        "source": "error_logs",
+        "component": "transit_metrics_dbt",
+        "timestamp": "2026-12-20T11:12:00Z",
+        "description": "[ERROR] SQL error SQLSTATE 42703: Unrecognized name: hub_dwell_mins; column not found in model transit_summary",
+        "content": "SQL error SQLSTATE 42703: Unrecognized name: hub_dwell_mins; column not found in model transit_summary",
+        "relevance": 0.9,
+        "data_origin": "incident_bundle",
+        "tool_name": "log_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "level": "ERROR",
+          "has_stack_trace": false
+        }
+      },
+      {
+        "evidence_id": "EV-002",
+        "source": "metrics",
+        "component": "transit_metrics_dbt",
+        "timestamp": "2026-12-20T11:15:00Z",
+        "description": "Metric dbt_model_error_count=3.0 (exceeds expected_max=0.0)",
+        "content": "Metric dbt_model_error_count=3.0 (exceeds expected_max=0.0)",
+        "relevance": 0.88,
+        "data_origin": "incident_bundle",
+        "tool_name": "metrics_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "metric_name": "dbt_model_error_count",
+          "value": 3.0,
+          "expected_max": 0.0,
+          "expected_min": null,
+          "breached": true,
+          "breach_ratio": null
+        }
+      },
+      {
+        "evidence_id": "EV-003",
+        "source": "pipeline_execution_history",
+        "component": "transit_metrics_dbt",
+        "timestamp": "2026-12-20T11:12:00Z",
+        "description": "Pipeline run 'transit_metrics_dbt' status=FAILED | run_id=dbt-912 | error=dbt run failed: query failed with unknown column hub_dwell_mins",
+        "content": "Pipeline run 'transit_metrics_dbt' status=FAILED | run_id=dbt-912 | error=dbt run failed: query failed with unknown column hub_dwell_mins",
+        "relevance": 0.92,
+        "data_origin": "incident_bundle",
+        "tool_name": "pipeline_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "status": "FAILED",
+          "failed": true,
+          "exit_code": null,
+          "run_id": "dbt-912"
+        }
+      },
+      {
+        "evidence_id": "EV-004",
+        "source": "git_commits",
+        "component": "transit_metrics_dbt",
+        "timestamp": "2026-12-20T10:50:00Z",
+        "description": "Commit a9f31c2e8b by data-eng: Update SQL transformation query to compute average hub dwell",
+        "content": "Commit a9f31c2e8b by data-eng: Update SQL transformation query to compute average hub dwell | files=models/transit_summary.sql\nDiff summary: SELECT hub_dwell_mins FROM raw_events",
+        "relevance": 0.78,
+        "data_origin": "incident_bundle",
+        "tool_name": "git_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "commit_id": "a9f31c2e8b44",
+          "files_changed": [
+            "models/transit_summary.sql"
+          ]
+        }
+      },
+      {
+        "evidence_id": "EV-005",
+        "source": "dependencies",
+        "component": "delivery_kpi_mart",
+        "timestamp": null,
+        "description": "Dependency topology (2 edges): raw_events -> transit_metrics_dbt, transit_metrics_dbt -> delivery_kpi_mart",
+        "content": "Dependency topology (2 edges): raw_events -> transit_metrics_dbt, transit_metrics_dbt -> delivery_kpi_mart",
+        "relevance": 0.65,
+        "data_origin": "incident_bundle",
+        "tool_name": "metadata_reader",
+        "masked_fields": [],
+        "flags": [
+          "missing_timestamp"
+        ],
+        "metadata": {
+          "edge_count": 2
+        }
+      }
+    ],
+    "dependency_analysis": {
+      "upstream_dependencies": {
+        "delivery_kpi_mart": [
+          "transit_metrics_dbt",
+          "raw_events"
+        ],
+        "raw_events": [],
+        "transit_metrics_dbt": [
+          "raw_events"
+        ]
+      },
+      "downstream_dependencies": {
+        "delivery_kpi_mart": [],
+        "raw_events": [
+          "transit_metrics_dbt",
+          "delivery_kpi_mart"
+        ],
+        "transit_metrics_dbt": [
+          "delivery_kpi_mart"
+        ]
+      },
+      "affected_components": [
+        "transit_metrics_dbt",
+        "delivery_kpi_mart"
+      ],
+      "first_affected_component": "transit_metrics_dbt",
+      "propagation_order": [
+        "transit_metrics_dbt",
+        "delivery_kpi_mart"
+      ],
+      "cycles_detected": [],
+      "has_cycle": false,
+      "isolated_components": []
+    },
+    "contradictions": [],
+    "duplicate_evidence_skipped": 5,
+    "prompt_injections_flagged": 0,
+    "secrets_masked_count": 0,
+    "playbook_used": "sql_or_transformation_error",
+    "missing_sources": [],
+    "trace": [
+      {
+        "iteration": 1,
+        "stage": "evidence_collection",
+        "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader (5 total records, 0 newly added)",
+        "tool_name": "log_reader,metrics_reader,pipeline_reader,config_reader,git_reader,metadata_reader",
+        "reason": "Initial investigation using playbook 'sql_or_transformation_error' (9 sources)",
+        "new_evidence_count": 5,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003",
+          "EV-004",
+          "EV-005"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-20T17:55:56Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "dependency_tracing",
+        "action": "Traced graph: first_affected=transit_metrics_dbt, affected=2",
+        "tool_name": "dependency_tracer",
+        "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-20T17:55:56Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "timeline_reconstruction",
+        "action": "Built timeline with 4 timestamped event(s); preserved 1 untimestamped record(s)",
+        "tool_name": "timeline_builder",
+        "reason": "Establish causal ordering without fabricating missing timestamps",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-005"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-20T17:55:56Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "hypothesis_evaluation",
+        "action": "Evaluated 5 hypotheses: 4 supported, 1 inconclusive, 0 unverified, 0 rejected; 0 contradiction(s)",
+        "tool_name": "hypothesis_engine",
+        "reason": "Evaluate playbook 'sql_or_transformation_error' hypotheses and cross-source contradictions",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001",
+          "EV-003",
+          "EV-004",
+          "EV-001",
+          "EV-003",
+          "EV-001",
+          "EV-002",
+          "EV-003",
+          "EV-004",
+          "EV-005"
+        ],
+        "hypothesis_changed": true,
+        "timestamp": "2026-12-20T17:55:56Z"
+      }
+    ]
+  },
+  "diagnosis": {
+    "symptom": "Delivery KPI mart build failed; downstream executive report delayed",
+    "immediate_failure": "Component 'transit_metrics_dbt' logged error: [ERROR] SQL error SQLSTATE 42703: Unrecognized name: hub_dwell_mins; column not found in model transit_summary",
+    "root_cause": "Transformation SQL references a missing, renamed, or invalid column/table identifier \u2014 Key evidence (EV-004): Commit a9f31c2e8b by data-eng: Update SQL transformation query to compute average hub dwell \u2014 Competing unresolved hypothesis: Transformation hit a runtime SQL error such as division by zero, type cast failure, or bad syntax",
+    "downstream_consequences": [
+      "Component 'delivery_kpi_mart' is downstream of 'transit_metrics_dbt' and potentially degraded or stale."
+    ],
+    "causal_chain": [
+      "Commit a9f31c2e8b by data-eng: Update SQL transformation query to compute average hub dwell [EV-004]",
+      "Component 'transit_metrics_dbt' logged error: [ERROR] SQL error SQLSTATE 42703: Unrecognized name: hub_dwell_mins; column not found in model transit_summary",
+      "Failure propagated downstream from 'transit_metrics_dbt' to: delivery_kpi_mart",
+      "Observed symptom on 'delivery_kpi_mart': Delivery KPI mart build failed; downstream executive report delayed"
+    ],
+    "confidence": {
+      "score": 0.78,
+      "level": "high",
+      "explanation": "5 evidence record(s) across 5 source(s) support the diagnosis; missing telemetry (configurations) limits certainty; multiple competing hypotheses remain plausible.",
+      "factors": {
+        "evidence_count": 5,
+        "source_diversity": 5,
+        "supported_hypotheses": 4,
+        "inconclusive_hypotheses": 1,
+        "contradictions": 0,
+        "missing_evidence_count": 1,
+        "used_fallback_class": false,
+        "penalties": {
+          "missing_evidence": -0.06,
+          "competing_hypotheses": -0.12
+        }
+      }
+    },
+    "evidence_ids": [
+      "EV-001",
+      "EV-003",
+      "EV-004"
+    ],
+    "missing_evidence": [
+      "configurations"
+    ],
+    "uncertainties": [
+      "1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.",
+      "Multiple competing hypotheses remain plausible (4 supported): 'Transformation SQL references a missing, renamed, or invalid column/table identifier' and 'Transformation hit a runtime SQL error such as division by zero, type cast failure, or bad syntax'."
+    ],
+    "validation_passed": true,
+    "validation_warnings": []
+  },
+  "execution_metadata": {
+    "tools_called": [
+      "log_reader",
+      "metrics_reader",
+      "pipeline_reader",
+      "config_reader",
+      "git_reader",
+      "metadata_reader",
+      "incident_history_reader"
+    ],
+    "investigation_iterations": 1,
+    "execution_time_seconds": 0.0052,
+    "model_name": "deterministic-engine-v1",
+    "llm_mode": "deterministic_fallback",
+    "prompt_version": "r1-v1.0.0",
+    "random_seed": 42,
+    "token_usage": null,
+    "read_only_enforced": true,
+    "data_origins_used": [
+      "incident_bundle"
+    ],
+    "timestamp": "2026-12-20T17:55:56Z"
+  },
+  "human_readable_report": "# Incident Diagnosis Report \u2014 INC-N03\n\n## 1. Detection Summary\n- **Status:** Confirmed\n- **Confirmed Incident:** Yes\n- **Failure Class:** SQL or Transformation Error (`sql_or_transformation_error`)\n- **Severity:** HIGH (score: 64.0/100)\n- **First Affected Component:** `transit_metrics_dbt`\n- **Business Impact:** Production data flow impacted from 'transit_metrics_dbt' through 1 downstream component(s), including 'delivery_kpi_mart': Delivery KPI mart build failed; downstream executive report delayed\n- **Reasoning:** Confirmed by 3 failure evidence record(s) across error_logs, metrics, pipeline_execution_history. Upstream dependency tracing shifted first affected component from 'delivery_kpi_mart' to 'transit_metrics_dbt'.\n\n## 2. Root Cause Diagnosis\n- **Observed Symptom:** Delivery KPI mart build failed; downstream executive report delayed\n- **Immediate Failure:** Component 'transit_metrics_dbt' logged error: [ERROR] SQL error SQLSTATE 42703: Unrecognized name: hub_dwell_mins; column not found in model transit_summary\n- **Root Cause:** Transformation SQL references a missing, renamed, or invalid column/table identifier \u2014 Key evidence (EV-004): Commit a9f31c2e8b by data-eng: Update SQL transformation query to compute average hub dwell \u2014 Competing unresolved hypothesis: Transformation hit a runtime SQL error such as division by zero, type cast failure, or bad syntax\n- **Confidence:** HIGH (0.78) \u2014 5 evidence record(s) across 5 source(s) support the diagnosis; missing telemetry (configurations) limits certainty; multiple competing hypotheses remain plausible.\n- **Supporting Evidence IDs:** EV-001, EV-003, EV-004\n\n### Causal Chain\n1. Commit a9f31c2e8b by data-eng: Update SQL transformation query to compute average hub dwell [EV-004]\n2. Component 'transit_metrics_dbt' logged error: [ERROR] SQL error SQLSTATE 42703: Unrecognized name: hub_dwell_mins; column not found in model transit_summary\n3. Failure propagated downstream from 'transit_metrics_dbt' to: delivery_kpi_mart\n4. Observed symptom on 'delivery_kpi_mart': Delivery KPI mart build failed; downstream executive report delayed\n\n### Downstream Consequences\n- Component 'delivery_kpi_mart' is downstream of 'transit_metrics_dbt' and potentially degraded or stale.\n\n### Missing Evidence\n- configurations\n\n### Uncertainties & Advisories\n- 1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.\n- Multiple competing hypotheses remain plausible (4 supported): 'Transformation SQL references a missing, renamed, or invalid column/table identifier' and 'Transformation hit a runtime SQL error such as division by zero, type cast failure, or bad syntax'.\n\n## 3. Hypotheses Evaluated\n- **HYP-001 [SUPPORTED]** (0.95): Transformation SQL references a missing, renamed, or invalid column/table identifier \u2014 Evidence: EV-001, EV-003, EV-004\n- **HYP-002 [SUPPORTED]** (0.95): Transformation hit a runtime SQL error such as division by zero, type cast failure, or bad syntax \u2014 Evidence: EV-001, EV-003\n- **HYP-003 [SUPPORTED]** (0.95): A recent SQL/dbt change introduced a broken transformation query \u2014 Evidence: EV-001, EV-002, EV-003, EV-004, EV-005\n- **HYP-004 [SUPPORTED]** (0.78): Recent deployment or code change directly caused the failure \u2014 Evidence: EV-004, EV-001, EV-003\n- **HYP-005 [INCONCLUSIVE]** (0.12): Database connectivity or network failure prevented downstream writes \u2014 Evidence: none\n\n## 4. Reconstructed Timeline\n- `2026-12-20T10:50:00Z` \u2014 **transit_metrics_dbt** (git_commits): Commit a9f31c2e8b by data-eng: Update SQL transformation query to compute average hub dwell [EV-004]\n- `2026-12-20T11:12:00Z` \u2014 **transit_metrics_dbt** (error_logs): [ERROR] SQL error SQLSTATE 42703: Unrecognized name: hub_dwell_mins; column not found in model transit_summary [EV-001]\n- `2026-12-20T11:12:00Z` \u2014 **transit_metrics_dbt** (pipeline_execution_history): Pipeline run 'transit_metrics_dbt' status=FAILED | run_id=dbt-912 | error=dbt run failed: query failed with unknown column hub_dwell_mins [EV-003]\n- `2026-12-20T11:15:00Z` \u2014 **transit_metrics_dbt** (metrics): Metric dbt_model_error_count=3.0 (exceeds expected_max=0.0) [EV-002]\n\n*Untimestamped evidence preserved without fabricated timestamps:* EV-005\n\n## 5. Execution Metadata\n- **Tools Called:** log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader, incident_history_reader\n- **Investigation Iterations:** 1\n- **Execution Time:** 0.0052s\n- **Model / Mode:** `deterministic-engine-v1` (`deterministic_fallback`)\n- **Read-Only Enforced:** Yes\n- **Prompt / Config Version:** `r1-v1.0.0`\n\n> **Round 1 Scope Notice:** This platform operates strictly read-only. Automated remediation and human-approval workflows are deferred to Round 2.",
+  "round2_hooks": {
+    "remediation_ready": false,
+    "approval_required": true,
+    "status": "round_1_diagnosis_only",
+    "note": "Automated remediation and human-approval workflows are deferred to Round 2."
+  }
+}

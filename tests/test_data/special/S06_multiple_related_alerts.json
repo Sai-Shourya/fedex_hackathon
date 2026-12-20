@@ -1,0 +1,33 @@
+{
+  "test_case_id": "S06",
+  "test_case_name": "Multiple related alerts",
+  "description": "Three alerts on connected components within a short window must correlate into a single incident group.",
+  "expected_behavior": {
+    "detection": { "is_incident": true, "max_alert_groups": 1, "multiple_unrelated_alerts_detected": false }
+  },
+  "input": {
+    "incident_id": "INC-S06",
+    "timestamp": "2026-12-20T10:30:00Z",
+    "alerts": [
+      { "alert_id": "A1", "type": "pipeline_failure", "severity": "high", "component": "tracking_ingestion", "message": "Tracking ingestion job failed", "timestamp": "2026-12-20T10:20:00Z" },
+      { "alert_id": "A2", "type": "data_freshness", "severity": "high", "component": "tracking_warehouse", "message": "Tracking warehouse stale", "timestamp": "2026-12-20T10:25:00Z" },
+      { "alert_id": "A3", "type": "data_freshness", "severity": "medium", "component": "tracking_dashboard", "message": "Tracking dashboard not refreshed", "timestamp": "2026-12-20T10:28:00Z" }
+    ],
+    "platform": { "name": "tracking_platform", "environment": "production" },
+    "components": [
+      { "name": "tracking_ingestion", "type": "pipeline" },
+      { "name": "tracking_warehouse", "type": "database" },
+      { "name": "tracking_dashboard", "type": "dashboard" }
+    ],
+    "dependencies": [
+      { "source": "tracking_ingestion", "target": "tracking_warehouse" },
+      { "source": "tracking_warehouse", "target": "tracking_dashboard" }
+    ],
+    "logs": [
+      { "timestamp": "2026-12-20T10:20:00Z", "component": "tracking_ingestion", "level": "ERROR", "message": "Pipeline failed: worker lost due to OOMKilled" }
+    ],
+    "pipeline_runs": [
+      { "pipeline": "tracking_ingestion", "timestamp": "2026-12-20T10:20:00Z", "status": "FAILED", "exit_code": 137 }
+    ]
+  }
+}

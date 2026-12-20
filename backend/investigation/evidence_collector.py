@@ -1,0 +1,172 @@
+"""Evidence collector coordinating read-only tools, masking, sanitization, and deduplication."""
+
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass, field
+
+from backend.schemas.evidence_schema import EvidenceRecord
+from backend.schemas.incident_schema import IncidentBundle
+from backend.security.input_sanitizer import input_sanitizer
+from backend.security.secret_masker import secret_masker
+from backend.tools.base_tool import ReadOnlyEvidenceTool
+from backend.tools.config_reader import ConfigReaderTool
+from backend.tools.git_reader import GitReaderTool
+from backend.tools.incident_history_reader import IncidentHistoryReaderTool
+from backend.tools.log_reader import LogReaderTool
+from backend.tools.metadata_reader import MetadataReaderTool
+from backend.tools.metrics_reader import MetricsReaderTool
+from backend.tools.pipeline_reader import PipelineReaderTool
+from backend.utils.time_utils import format_utc_iso, parse_timestamp
+
+
+ALL_EXPECTED_SOURCES: tuple[str, ...] = (
+    "application_logs",
+    "error_logs",
+    "metrics",
+    "pipeline_metadata",
+    "pipeline_execution_history",
+    "configuration",
+    "change_history",
+    "git_commits",
+    "source_data",
+    "dependencies",
+    "past_incidents",
+)
+
+
+@dataclass
+class CollectionResult:
+    evidence: list[EvidenceRecord] = field(default_factory=list)
+    tools_called: list[str] = field(default_factory=list)
+    duplicate_skipped: int = 0
+    prompt_injections_flagged: int = 0
+    secrets_masked_count: int = 0
+    missing_sources: list[str] = field(default_factory=list)
+
+
+class EvidenceCollector:
+    """Collects, masks, sanitizes, and deduplicates evidence using strictly read-only tools."""
+
+    def __init__(self, tools: list[ReadOnlyEvidenceTool] | None = None) -> None:
+        self.tools: list[ReadOnlyEvidenceTool] = tools or [
+            LogReaderTool(),
+            MetricsReaderTool(),
+            PipelineReaderTool(),
+            ConfigReaderTool(),
+            GitReaderTool(),
+            MetadataReaderTool(),
+            IncidentHistoryReaderTool(),
+        ]
+        # Enforce read-only contract at construction time
+        for tool in self.tools:
+            if not getattr(tool, "READ_ONLY", False):
+                raise ValueError(f"Tool '{tool.tool_name}' violates Round 1 read-only enforcement.")
+
+    def collect(
+        self,
+        bundle: IncidentBundle,
+        requested_sources: list[str] | None = None,
+        existing_evidence: list[EvidenceRecord] | None = None,
+        include_local_fixtures: bool = True,
+    ) -> CollectionResult:
+        """Query read-only tools covering `requested_sources` (or all if None)."""
+        result = CollectionResult()
+        existing = list(existing_evidence or [])
+        seen_hashes: set[str] = {self._fingerprint(ev.source, ev.component, ev.timestamp, ev.content) for ev in existing}
+        next_idx = len(existing) + 1
+        target_sources = set(requested_sources) if requested_sources else set(ALL_EXPECTED_SOURCES)
+
+        collected_new: list[EvidenceRecord] = []
+
+        for tool in self.tools:
+            if not (set(tool.supported_sources) & target_sources):
+                continue
+            result.tools_called.append(tool.tool_name)
+            raw_items = tool.fetch(bundle, include_local_fixtures=include_local_fixtures)
+
+            for raw in raw_items:
+                if requested_sources and raw.source not in target_sources:
+                    continue
+
+                # 1. Mask sensitive information FIRST before storing or exposing
+                masked_desc = secret_masker.mask_text(raw.description)
+                masked_content = secret_masker.mask_text(raw.content)
+                masked_types = sorted(set(masked_desc.masked_types + masked_content.masked_types))
+                redactions = masked_desc.redaction_count + masked_content.redaction_count
+
+                # 2. Sanitize and flag prompt-injection attempts (never obey untrusted content)
+                sanitized_desc = input_sanitizer.sanitize(masked_desc.masked_text)
+                sanitized_content = input_sanitizer.sanitize(masked_content.masked_text)
+                injection_indicators = sorted(
+                    set(sanitized_desc.matched_indicators + sanitized_content.matched_indicators)
+                )
+
+                # 3. Normalize timestamp (never invent missing timestamps)
+                parsed_ts = parse_timestamp(raw.timestamp)
+                norm_ts = format_utc_iso(parsed_ts) if parsed_ts else None
+
+                # 4. Deduplicate identical evidence records
+                fp = self._fingerprint(raw.source, raw.component, norm_ts, sanitized_content.sanitized_text)
+                if fp in seen_hashes:
+                    result.duplicate_skipped += 1
+                    continue
+                seen_hashes.add(fp)
+
+                flags: list[str] = []
+                if injection_indicators:
+                    flags.append("prompt_injection_detected")
+                    result.prompt_injections_flagged += 1
+                if masked_types:
+                    flags.append("sensitive_data_masked")
+                    result.secrets_masked_count += max(1, redactions // 2 if redactions > 1 else redactions)
+                if norm_ts is None:
+                    flags.append("missing_timestamp")
+
+                metadata = dict(raw.metadata)
+                if injection_indicators:
+                    metadata["injection_indicators"] = injection_indicators
+
+                ev_id = f"EV-{next_idx:03d}"
+                next_idx += 1
+                collected_new.append(
+                    EvidenceRecord(
+                        evidence_id=ev_id,
+                        source=raw.source,
+                        component=raw.component or "unknown",
+                        timestamp=norm_ts,
+                        description=sanitized_desc.sanitized_text,
+                        content=sanitized_content.sanitized_text,
+                        relevance=raw.relevance,
+                        data_origin=raw.data_origin,  # type: ignore[arg-type]
+                        tool_name=raw.tool_name,
+                        masked_fields=masked_types,
+                        flags=flags,
+                        metadata=metadata,
+                    )
+                )
+
+        result.evidence = collected_new
+
+        # Determine which core telemetry sources are missing across all collected evidence
+        all_sources_present = {ev.source for ev in existing + collected_new}
+        core_check = ("error_logs", "application_logs", "metrics", "pipeline_execution_history")
+        for src in core_check:
+            if src == "error_logs" and "error_logs" not in all_sources_present and "application_logs" not in all_sources_present:
+                result.missing_sources.append("logs")
+            elif src == "metrics" and "metrics" not in all_sources_present:
+                result.missing_sources.append("metrics")
+            elif src == "pipeline_execution_history" and "pipeline_execution_history" not in all_sources_present:
+                result.missing_sources.append("pipeline_runs")
+        # Deduplicate preserving order
+        result.missing_sources = list(dict.fromkeys(result.missing_sources))
+        return result
+
+    @staticmethod
+    def _fingerprint(source: str, component: str, timestamp: str | None, content: str) -> str:
+        norm_content = " ".join(content.lower().split())
+        raw_key = f"{source}|{component.lower()}|{timestamp or 'NONE'}|{norm_content}"
+        return hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
+
+
+evidence_collector = EvidenceCollector()

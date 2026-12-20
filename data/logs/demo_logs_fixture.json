@@ -1,0 +1,10 @@
+[
+  {
+    "notice": "MOCK ADAPTER LOG FIXTURE - NOT LIVE PRODUCTION DATA",
+    "incident_id": "INC-ADAPTER-DEMO",
+    "timestamp": "2026-12-20T09:10:00Z",
+    "component": "shipment_ingestion",
+    "level": "ERROR",
+    "message": "Schema validation failed in local adapter log fixture"
+  }
+]

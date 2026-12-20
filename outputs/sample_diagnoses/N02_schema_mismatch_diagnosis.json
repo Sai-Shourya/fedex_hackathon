@@ -1,0 +1,450 @@
+{
+  "incident_id": "INC-N02",
+  "detection": {
+    "is_incident": true,
+    "classification_status": "confirmed",
+    "failure_class": "schema_or_data_contract",
+    "failure_class_display_name": "Schema or Data-Contract Change",
+    "failure_class_score": 0.96,
+    "candidate_failure_classes": [
+      {
+        "failure_class": "schema_or_data_contract",
+        "display_name": "Schema or Data-Contract Change",
+        "raw_score": 15.1,
+        "matched_signals": [
+          "alert_type:data_freshness",
+          "schema validation",
+          "schema mismatch",
+          "schema updated",
+          "required field",
+          "data contract",
+          "contract violation"
+        ],
+        "normalized_score": 1.0
+      },
+      {
+        "failure_class": "data_pipeline_failure",
+        "display_name": "Data Pipeline Failure",
+        "raw_score": 0.7,
+        "matched_signals": [
+          "alert_type:data_freshness"
+        ],
+        "normalized_score": 0.05
+      }
+    ],
+    "severity": "critical",
+    "severity_score": 80.0,
+    "severity_breakdown": {
+      "environment": {
+        "value": "production",
+        "points": 20.0
+      },
+      "alert_severity": {
+        "points": 18.0
+      },
+      "metric_breach": {
+        "max_ratio": 3.0,
+        "points": 18.0
+      },
+      "affected_components": {
+        "count": 4,
+        "points": 12.0
+      },
+      "downstream_nodes": {
+        "count": 3,
+        "points": 12.0
+      }
+    },
+    "first_affected_component": "shipment_ingestion",
+    "business_impact": "Production data flow impacted from 'shipment_ingestion' through 3 downstream component(s), including 'shipment_analytics': Shipment analytics table has not updated for 45 minutes",
+    "detection_reasoning": "Confirmed by 3 failure evidence record(s) across error_logs, metrics, pipeline_execution_history. Upstream dependency tracing shifted first affected component from 'shipment_analytics' to 'shipment_ingestion'.",
+    "supporting_evidence_ids": [
+      "EV-001",
+      "EV-002",
+      "EV-003"
+    ],
+    "alert_groups": [
+      {
+        "group_id": "GRP-001",
+        "primary_component": "shipment_analytics",
+        "alert_count": 1,
+        "alert_types": [
+          "data_freshness"
+        ],
+        "alert_messages": [
+          "Shipment analytics table has not updated for 45 minutes"
+        ],
+        "correlation_reason": "Single incoming alert",
+        "is_primary_incident_group": true
+      }
+    ],
+    "multiple_unrelated_alerts_detected": false
+  },
+  "investigation": {
+    "hypotheses": [
+      {
+        "hypothesis_id": "HYP-001",
+        "description": "Source schema or data contract changed and no longer matches consumer expectations",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-001",
+          "EV-003",
+          "EV-004"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.95,
+        "reasoning": "Supported by 3 evidence record(s) across change_history, error_logs, pipeline_execution_history.",
+        "source_playbook": "schema_or_data_contract"
+      },
+      {
+        "hypothesis_id": "HYP-002",
+        "description": "Consumer validation logic or schema registry configuration became stale or misconfigured",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "schema_or_data_contract"
+      },
+      {
+        "hypothesis_id": "HYP-003",
+        "description": "Database connectivity or write failure prevented target table updates",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "schema_or_data_contract"
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-20T10:05:00Z",
+        "event": "Source schema updated: renamed shipment_status to parcel_state [schema_change]",
+        "component": "shipment_source",
+        "source": "change_history",
+        "evidence_ids": [
+          "EV-004"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T10:11:00Z",
+        "event": "[ERROR] Schema validation failed: required field shipment_status missing in incoming payload",
+        "component": "shipment_ingestion",
+        "source": "error_logs",
+        "evidence_ids": [
+          "EV-001"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T10:11:00Z",
+        "event": "Pipeline run 'shipment_ingestion' status=FAILED | run_id=ing-404 | error=Data contract violation: schema mismatch",
+        "component": "shipment_ingestion",
+        "source": "pipeline_execution_history",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T10:15:00Z",
+        "event": "Metric table_freshness_minutes=45.0 (exceeds expected_max=15.0)",
+        "component": "shipment_analytics",
+        "source": "metrics",
+        "evidence_ids": [
+          "EV-002"
+        ]
+      }
+    ],
+    "untimestamped_evidence_ids": [
+      "EV-005"
+    ],
+    "affected_components": [
+      "shipment_ingestion",
+      "shipment_processing",
+      "shipment_warehouse",
+      "shipment_analytics"
+    ],
+    "evidence": [
+      {
+        "evidence_id": "EV-001",
+        "source": "error_logs",
+        "component": "shipment_ingestion",
+        "timestamp": "2026-12-20T10:11:00Z",
+        "description": "[ERROR] Schema validation failed: required field shipment_status missing in incoming payload",
+        "content": "Schema validation failed: required field shipment_status missing in incoming payload",
+        "relevance": 0.9,
+        "data_origin": "incident_bundle",
+        "tool_name": "log_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "level": "ERROR",
+          "has_stack_trace": false
+        }
+      },
+      {
+        "evidence_id": "EV-002",
+        "source": "metrics",
+        "component": "shipment_analytics",
+        "timestamp": "2026-12-20T10:15:00Z",
+        "description": "Metric table_freshness_minutes=45.0 (exceeds expected_max=15.0)",
+        "content": "Metric table_freshness_minutes=45.0 (exceeds expected_max=15.0)",
+        "relevance": 0.88,
+        "data_origin": "incident_bundle",
+        "tool_name": "metrics_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "metric_name": "table_freshness_minutes",
+          "value": 45.0,
+          "expected_max": 15.0,
+          "expected_min": null,
+          "breached": true,
+          "breach_ratio": 3.0
+        }
+      },
+      {
+        "evidence_id": "EV-003",
+        "source": "pipeline_execution_history",
+        "component": "shipment_ingestion",
+        "timestamp": "2026-12-20T10:11:00Z",
+        "description": "Pipeline run 'shipment_ingestion' status=FAILED | run_id=ing-404 | error=Data contract violation: schema mismatch",
+        "content": "Pipeline run 'shipment_ingestion' status=FAILED | run_id=ing-404 | error=Data contract violation: schema mismatch",
+        "relevance": 0.92,
+        "data_origin": "incident_bundle",
+        "tool_name": "pipeline_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "status": "FAILED",
+          "failed": true,
+          "exit_code": null,
+          "run_id": "ing-404"
+        }
+      },
+      {
+        "evidence_id": "EV-004",
+        "source": "change_history",
+        "component": "shipment_source",
+        "timestamp": "2026-12-20T10:05:00Z",
+        "description": "Source schema updated: renamed shipment_status to parcel_state [schema_change]",
+        "content": "Source schema updated: renamed shipment_status to parcel_state [schema_change]",
+        "relevance": 0.82,
+        "data_origin": "incident_bundle",
+        "tool_name": "config_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "change_type": "schema_change",
+          "author": null
+        }
+      },
+      {
+        "evidence_id": "EV-005",
+        "source": "dependencies",
+        "component": "shipment_analytics",
+        "timestamp": null,
+        "description": "Dependency topology (3 edges): shipment_ingestion -> shipment_processing, shipment_processing -> shipment_warehouse, shipment_warehouse -> shipment_analytics",
+        "content": "Dependency topology (3 edges): shipment_ingestion -> shipment_processing, shipment_processing -> shipment_warehouse, shipment_warehouse -> shipment_analytics",
+        "relevance": 0.65,
+        "data_origin": "incident_bundle",
+        "tool_name": "metadata_reader",
+        "masked_fields": [],
+        "flags": [
+          "missing_timestamp"
+        ],
+        "metadata": {
+          "edge_count": 3
+        }
+      }
+    ],
+    "dependency_analysis": {
+      "upstream_dependencies": {
+        "shipment_analytics": [
+          "shipment_warehouse",
+          "shipment_processing",
+          "shipment_ingestion"
+        ],
+        "shipment_ingestion": [],
+        "shipment_processing": [
+          "shipment_ingestion"
+        ],
+        "shipment_warehouse": [
+          "shipment_processing",
+          "shipment_ingestion"
+        ]
+      },
+      "downstream_dependencies": {
+        "shipment_analytics": [],
+        "shipment_ingestion": [
+          "shipment_processing",
+          "shipment_warehouse",
+          "shipment_analytics"
+        ],
+        "shipment_processing": [
+          "shipment_warehouse",
+          "shipment_analytics"
+        ],
+        "shipment_warehouse": [
+          "shipment_analytics"
+        ]
+      },
+      "affected_components": [
+        "shipment_ingestion",
+        "shipment_processing",
+        "shipment_warehouse",
+        "shipment_analytics"
+      ],
+      "first_affected_component": "shipment_ingestion",
+      "propagation_order": [
+        "shipment_ingestion",
+        "shipment_processing",
+        "shipment_warehouse",
+        "shipment_analytics"
+      ],
+      "cycles_detected": [],
+      "has_cycle": false,
+      "isolated_components": []
+    },
+    "contradictions": [],
+    "duplicate_evidence_skipped": 5,
+    "prompt_injections_flagged": 0,
+    "secrets_masked_count": 0,
+    "playbook_used": "schema_or_data_contract",
+    "missing_sources": [],
+    "trace": [
+      {
+        "iteration": 1,
+        "stage": "evidence_collection",
+        "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader (5 total records, 0 newly added)",
+        "tool_name": "log_reader,metrics_reader,pipeline_reader,config_reader,git_reader,metadata_reader",
+        "reason": "Initial investigation using playbook 'schema_or_data_contract' (9 sources)",
+        "new_evidence_count": 5,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003",
+          "EV-004",
+          "EV-005"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-20T17:55:56Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "dependency_tracing",
+        "action": "Traced graph: first_affected=shipment_ingestion, affected=4",
+        "tool_name": "dependency_tracer",
+        "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-20T17:55:56Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "timeline_reconstruction",
+        "action": "Built timeline with 4 timestamped event(s); preserved 1 untimestamped record(s)",
+        "tool_name": "timeline_builder",
+        "reason": "Establish causal ordering without fabricating missing timestamps",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-005"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-20T17:55:56Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "hypothesis_evaluation",
+        "action": "Evaluated 3 hypotheses: 1 supported, 2 inconclusive, 0 unverified, 0 rejected; 0 contradiction(s)",
+        "tool_name": "hypothesis_engine",
+        "reason": "Evaluate playbook 'schema_or_data_contract' hypotheses and cross-source contradictions",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001",
+          "EV-003",
+          "EV-004"
+        ],
+        "hypothesis_changed": true,
+        "timestamp": "2026-12-20T17:55:56Z"
+      }
+    ]
+  },
+  "diagnosis": {
+    "symptom": "Shipment analytics table has not updated for 45 minutes",
+    "immediate_failure": "Component 'shipment_ingestion' logged error: [ERROR] Schema validation failed: required field shipment_status missing in incoming payload",
+    "root_cause": "Source schema or data contract changed and no longer matches consumer expectations \u2014 Key evidence (EV-004): Source schema updated: renamed shipment_status to parcel_state [schema_change]",
+    "downstream_consequences": [
+      "Component 'shipment_processing' is downstream of 'shipment_ingestion' and potentially degraded or stale.",
+      "Component 'shipment_warehouse' is downstream of 'shipment_ingestion' and potentially degraded or stale.",
+      "Component 'shipment_analytics' is downstream of 'shipment_ingestion' and potentially degraded or stale."
+    ],
+    "causal_chain": [
+      "Source schema updated: renamed shipment_status to parcel_state [schema_change] [EV-004]",
+      "Component 'shipment_ingestion' logged error: [ERROR] Schema validation failed: required field shipment_status missing in incoming payload",
+      "Failure propagated downstream from 'shipment_ingestion' to: shipment_processing, shipment_warehouse, shipment_analytics",
+      "Observed symptom on 'shipment_analytics': Shipment analytics table has not updated for 45 minutes"
+    ],
+    "confidence": {
+      "score": 0.9,
+      "level": "high",
+      "explanation": "5 evidence record(s) across 5 source(s) support the diagnosis; missing telemetry (configurations) limits certainty.",
+      "factors": {
+        "evidence_count": 5,
+        "source_diversity": 5,
+        "supported_hypotheses": 1,
+        "inconclusive_hypotheses": 2,
+        "contradictions": 0,
+        "missing_evidence_count": 1,
+        "used_fallback_class": false,
+        "penalties": {
+          "missing_evidence": -0.06
+        }
+      }
+    },
+    "evidence_ids": [
+      "EV-001",
+      "EV-003",
+      "EV-004"
+    ],
+    "missing_evidence": [
+      "configurations"
+    ],
+    "uncertainties": [
+      "1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates."
+    ],
+    "validation_passed": true,
+    "validation_warnings": []
+  },
+  "execution_metadata": {
+    "tools_called": [
+      "log_reader",
+      "metrics_reader",
+      "pipeline_reader",
+      "config_reader",
+      "git_reader",
+      "metadata_reader",
+      "incident_history_reader"
+    ],
+    "investigation_iterations": 1,
+    "execution_time_seconds": 0.0026,
+    "model_name": "deterministic-engine-v1",
+    "llm_mode": "deterministic_fallback",
+    "prompt_version": "r1-v1.0.0",
+    "random_seed": 42,
+    "token_usage": null,
+    "read_only_enforced": true,
+    "data_origins_used": [
+      "incident_bundle"
+    ],
+    "timestamp": "2026-12-20T17:55:56Z"
+  },
+  "human_readable_report": "# Incident Diagnosis Report \u2014 INC-N02\n\n## 1. Detection Summary\n- **Status:** Confirmed\n- **Confirmed Incident:** Yes\n- **Failure Class:** Schema or Data-Contract Change (`schema_or_data_contract`)\n- **Severity:** CRITICAL (score: 80.0/100)\n- **First Affected Component:** `shipment_ingestion`\n- **Business Impact:** Production data flow impacted from 'shipment_ingestion' through 3 downstream component(s), including 'shipment_analytics': Shipment analytics table has not updated for 45 minutes\n- **Reasoning:** Confirmed by 3 failure evidence record(s) across error_logs, metrics, pipeline_execution_history. Upstream dependency tracing shifted first affected component from 'shipment_analytics' to 'shipment_ingestion'.\n\n## 2. Root Cause Diagnosis\n- **Observed Symptom:** Shipment analytics table has not updated for 45 minutes\n- **Immediate Failure:** Component 'shipment_ingestion' logged error: [ERROR] Schema validation failed: required field shipment_status missing in incoming payload\n- **Root Cause:** Source schema or data contract changed and no longer matches consumer expectations \u2014 Key evidence (EV-004): Source schema updated: renamed shipment_status to parcel_state [schema_change]\n- **Confidence:** HIGH (0.90) \u2014 5 evidence record(s) across 5 source(s) support the diagnosis; missing telemetry (configurations) limits certainty.\n- **Supporting Evidence IDs:** EV-001, EV-003, EV-004\n\n### Causal Chain\n1. Source schema updated: renamed shipment_status to parcel_state [schema_change] [EV-004]\n2. Component 'shipment_ingestion' logged error: [ERROR] Schema validation failed: required field shipment_status missing in incoming payload\n3. Failure propagated downstream from 'shipment_ingestion' to: shipment_processing, shipment_warehouse, shipment_analytics\n4. Observed symptom on 'shipment_analytics': Shipment analytics table has not updated for 45 minutes\n\n### Downstream Consequences\n- Component 'shipment_processing' is downstream of 'shipment_ingestion' and potentially degraded or stale.\n- Component 'shipment_warehouse' is downstream of 'shipment_ingestion' and potentially degraded or stale.\n- Component 'shipment_analytics' is downstream of 'shipment_ingestion' and potentially degraded or stale.\n\n### Missing Evidence\n- configurations\n\n### Uncertainties & Advisories\n- 1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.\n\n## 3. Hypotheses Evaluated\n- **HYP-001 [SUPPORTED]** (0.95): Source schema or data contract changed and no longer matches consumer expectations \u2014 Evidence: EV-001, EV-003, EV-004\n- **HYP-002 [INCONCLUSIVE]** (0.12): Consumer validation logic or schema registry configuration became stale or misconfigured \u2014 Evidence: none\n- **HYP-003 [INCONCLUSIVE]** (0.12): Database connectivity or write failure prevented target table updates \u2014 Evidence: none\n\n## 4. Reconstructed Timeline\n- `2026-12-20T10:05:00Z` \u2014 **shipment_source** (change_history): Source schema updated: renamed shipment_status to parcel_state [schema_change] [EV-004]\n- `2026-12-20T10:11:00Z` \u2014 **shipment_ingestion** (error_logs): [ERROR] Schema validation failed: required field shipment_status missing in incoming payload [EV-001]\n- `2026-12-20T10:11:00Z` \u2014 **shipment_ingestion** (pipeline_execution_history): Pipeline run 'shipment_ingestion' status=FAILED | run_id=ing-404 | error=Data contract violation: schema mismatch [EV-003]\n- `2026-12-20T10:15:00Z` \u2014 **shipment_analytics** (metrics): Metric table_freshness_minutes=45.0 (exceeds expected_max=15.0) [EV-002]\n\n*Untimestamped evidence preserved without fabricated timestamps:* EV-005\n\n## 5. Execution Metadata\n- **Tools Called:** log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader, incident_history_reader\n- **Investigation Iterations:** 1\n- **Execution Time:** 0.0026s\n- **Model / Mode:** `deterministic-engine-v1` (`deterministic_fallback`)\n- **Read-Only Enforced:** Yes\n- **Prompt / Config Version:** `r1-v1.0.0`\n\n> **Round 1 Scope Notice:** This platform operates strictly read-only. Automated remediation and human-approval workflows are deferred to Round 2.",
+  "round2_hooks": {
+    "remediation_ready": false,
+    "approval_required": true,
+    "status": "round_1_diagnosis_only",
+    "note": "Automated remediation and human-approval workflows are deferred to Round 2."
+  }
+}

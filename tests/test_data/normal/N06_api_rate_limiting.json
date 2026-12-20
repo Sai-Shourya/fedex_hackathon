@@ -1,0 +1,38 @@
+{
+  "test_case_id": "N06",
+  "test_case_name": "API rate limiting",
+  "description": "External carrier tracking API returned HTTP 429 Too Many Requests causing throttling and failed sync jobs.",
+  "expected_behavior": {
+    "detection": { "is_incident": true, "classification_status": "confirmed", "first_affected_component": "carrier_api_connector" },
+    "failure_class": "api_rate_limit_dependency",
+    "severity_allowed": ["medium", "high", "critical"],
+    "investigation": { "min_evidence": 3, "require_supported_hypothesis": true, "require_timeline": true },
+    "diagnosis": { "require_evidence_ids": true, "require_causal_chain": true }
+  },
+  "input": {
+    "incident_id": "INC-N06",
+    "timestamp": "2026-12-20T14:25:00Z",
+    "alert": {
+      "type": "rate_limit",
+      "severity": "high",
+      "component": "partner_tracking_api",
+      "message": "External carrier API requests failing with HTTP 429 rate-limit throttling"
+    },
+    "platform": { "name": "partner_integration_platform", "environment": "production" },
+    "components": [
+      { "name": "carrier_api_connector", "type": "api" },
+      { "name": "partner_tracking_api", "type": "api" }
+    ],
+    "dependencies": [
+      { "source": "carrier_api_connector", "target": "partner_tracking_api" }
+    ],
+    "logs": [
+      { "timestamp": "2026-12-20T14:18:00Z", "component": "carrier_api_connector", "level": "ERROR", "message": "External API returned HTTP 429 Too Many Requests: rate limit quota exceeded (1000 requests per minute)" },
+      { "timestamp": "2026-12-20T14:20:00Z", "component": "carrier_api_connector", "level": "ERROR", "message": "Circuit breaker opened after sustained throttling from upstream carrier API" }
+    ],
+    "metrics": [
+      { "name": "http_429_rate_percent", "component": "carrier_api_connector", "value": 64.0, "expected_max": 2.0, "unit": "%", "timestamp": "2026-12-20T14:21:00Z" },
+      { "name": "api_requests_per_minute", "component": "carrier_api_connector", "value": 2400, "expected_max": 1000, "timestamp": "2026-12-20T14:19:00Z" }
+    ]
+  }
+}

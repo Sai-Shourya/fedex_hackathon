@@ -1,0 +1,20 @@
+{
+  "test_case_id": "S05",
+  "test_case_name": "Unknown failure class",
+  "description": "Unfamiliar proprietary hardware/firmware telemetry anomaly that matches none of the 9 predefined classes.",
+  "expected_behavior": {
+    "failure_class": "unknown_fallback",
+    "investigation": { "playbook_used": "unknown_fallback" },
+    "uncertainty": { "must_have_uncertainty": true }
+  },
+  "input": {
+    "incident_id": "INC-S05",
+    "timestamp": "2026-12-20T10:00:00Z",
+    "alert": { "type": "proprietary_beacon_alert", "severity": "medium", "component": "conveyor_rfid_bridge", "message": "Beacon phase drift anomaly X99 observed" },
+    "platform": { "name": "warehouse_edge_platform", "environment": "production" },
+    "components": [{ "name": "conveyor_rfid_bridge", "type": "edge_device" }],
+    "logs": [
+      { "timestamp": "2026-12-20T09:57:00Z", "component": "conveyor_rfid_bridge", "level": "ERROR", "message": "Oscillator frame parity code Z-7712 diverged beyond nominal harmonic band" }
+    ]
+  }
+}

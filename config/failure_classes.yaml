@@ -1,0 +1,921 @@
+# Configuration-Driven Failure-Class Playbooks
+# Adding a new failure class requires ONLY adding an entry here;
+# the reusable investigation engine loads and registers it dynamically.
+
+playbooks:
+  - id: data_pipeline_failure
+    display_name: "Data Pipeline Failure"
+    description: "Scheduled or streaming ingestion/ETL pipeline job failed, timed out, stalled, or exited abnormally."
+    keywords:
+      - pipeline failed
+      - job failed
+      - dag failed
+      - task failed
+      - airflow
+      - ingestion failed
+      - etl failed
+      - retry exhausted
+      - worker lost
+      - out of memory
+      - oomkilled
+      - exit code
+      - job timeout
+      - pipeline stopped
+      - stalled pipeline
+      - spark job
+      - dataflow job
+    alert_types:
+      - pipeline_failure
+      - job_failure
+      - dag_failure
+      - ingestion_failure
+      - data_freshness
+    relevant_evidence_sources:
+      - pipeline_execution_history
+      - error_logs
+      - application_logs
+      - metrics
+      - pipeline_metadata
+      - dependencies
+      - past_incidents
+    initial_checks:
+      - "Inspect failed pipeline execution runs and exit status"
+      - "Review error logs from the earliest failing pipeline component"
+      - "Verify resource metrics (CPU, memory, freshness, duration)"
+      - "Trace upstream and downstream component dependencies"
+    hypothesis_templates:
+      - id_suffix: job_exec_error
+        description: "Pipeline execution failed due to runtime failure, resource exhaustion, or unhandled task error"
+        evidence_signals:
+          - pipeline failed
+          - job failed
+          - dag failed
+          - task failed
+          - exit code
+          - oom
+          - out of memory
+          - timeout
+          - retry exhausted
+          - worker
+          - failed
+        expected_sources:
+          - pipeline_execution_history
+          - error_logs
+          - application_logs
+        priority: 1
+      - id_suffix: upstream_dependency_stall
+        description: "Upstream dependency failed or did not deliver data on time, starving the pipeline"
+        evidence_signals:
+          - upstream
+          - waiting for
+          - missing input
+          - file not found
+          - partition missing
+          - stale
+          - no data
+        expected_sources:
+          - dependencies
+          - pipeline_execution_history
+          - source_data
+        priority: 2
+      - id_suffix: infra_capacity_limit
+        description: "Pipeline exceeded compute capacity, memory limit, or concurrency quota"
+        evidence_signals:
+          - memory
+          - oom
+          - cpu
+          - disk full
+          - quota
+          - throttled
+          - executor
+        expected_sources:
+          - metrics
+          - error_logs
+        priority: 3
+    dependency_checks:
+      - trace_upstream_first_failure
+      - identify_downstream_stale_assets
+    fallback_eligible: true
+
+  - id: schema_or_data_contract
+    display_name: "Schema or Data-Contract Change"
+    description: "Upstream producer or source schema changed incompatibly, breaking validation or contract assertions."
+    keywords:
+      - schema validation
+      - schema mismatch
+      - schema change
+      - schema updated
+      - missing field
+      - required field
+      - data contract
+      - contract violation
+      - unexpected column
+      - incompatible schema
+      - type mismatch
+      - avro
+      - parquet schema
+      - json schema
+      - field missing
+      - column type changed
+    alert_types:
+      - schema_mismatch
+      - contract_violation
+      - schema_drift
+      - data_freshness
+    relevant_evidence_sources:
+      - error_logs
+      - change_history
+      - source_data
+      - pipeline_metadata
+      - pipeline_execution_history
+      - git_commits
+      - dependencies
+    initial_checks:
+      - "Inspect schema validation error details for missing/renamed/retyped fields"
+      - "Check change history and source metadata for recent schema updates"
+      - "Verify downstream consumers affected by the broken contract"
+    hypothesis_templates:
+      - id_suffix: source_schema_changed
+        description: "Source schema or data contract changed and no longer matches consumer expectations"
+        evidence_signals:
+          - schema
+          - missing field
+          - required field
+          - data contract
+          - column type
+          - renamed
+          - schema updated
+          - mismatch
+          - incompatible
+        expected_sources:
+          - error_logs
+          - change_history
+          - source_data
+        priority: 1
+      - id_suffix: consumer_deserialization_bug
+        description: "Consumer validation logic or schema registry configuration became stale or misconfigured"
+        evidence_signals:
+          - schema registry
+          - deserialization
+          - parser
+          - validator
+          - version
+        expected_sources:
+          - configuration
+          - git_commits
+          - error_logs
+        priority: 2
+      - id_suffix: db_connectivity_alt
+        description: "Database connectivity or write failure prevented target table updates"
+        evidence_signals:
+          - connection refused
+          - database unreachable
+          - pool exhausted
+          - tcp timeout
+          - handshake failed
+        expected_sources:
+          - error_logs
+          - metrics
+        priority: 3
+    dependency_checks:
+      - identify_schema_producer_and_consumers
+      - trace_downstream_freshness_impact
+    fallback_eligible: true
+
+  - id: sql_or_transformation_error
+    display_name: "SQL or Transformation Error"
+    description: "SQL query, dbt model, or transformation job failed due to syntax, column, type, join, or logic errors."
+    keywords:
+      - sql error
+      - syntax error
+      - unknown column
+      - column not found
+      - unrecognized name
+      - invalid identifier
+      - division by zero
+      - divide by zero
+      - cast failed
+      - ambiguous column
+      - dbt run failed
+      - transformation failed
+      - query failed
+      - table not found
+      - sqlstate
+      - programmingerror
+      - missing column
+    alert_types:
+      - sql_error
+      - transformation_failure
+      - dbt_failure
+      - query_failure
+    relevant_evidence_sources:
+      - error_logs
+      - pipeline_execution_history
+      - git_commits
+      - pipeline_metadata
+      - change_history
+      - source_data
+      - dependencies
+    initial_checks:
+      - "Examine SQL error message for invalid column, syntax, or casting defect"
+      - "Correlate error against recent transformation SQL commits or upstream schema changes"
+      - "Inspect failed transformation execution run and downstream warehouse tables"
+    hypothesis_templates:
+      - id_suffix: invalid_sql_reference
+        description: "Transformation SQL references a missing, renamed, or invalid column/table identifier"
+        evidence_signals:
+          - unknown column
+          - column not found
+          - unrecognized name
+          - invalid identifier
+          - table not found
+          - missing column
+          - sql
+        expected_sources:
+          - error_logs
+          - git_commits
+          - pipeline_metadata
+        priority: 1
+      - id_suffix: sql_runtime_or_cast_error
+        description: "Transformation hit a runtime SQL error such as division by zero, type cast failure, or bad syntax"
+        evidence_signals:
+          - syntax error
+          - division by zero
+          - divide by zero
+          - cast failed
+          - ambiguous
+          - sqlstate
+          - query failed
+        expected_sources:
+          - error_logs
+          - pipeline_execution_history
+        priority: 2
+      - id_suffix: recent_dbt_or_sql_change
+        description: "A recent SQL/dbt change introduced a broken transformation query"
+        evidence_signals:
+          - dbt
+          - commit
+          - query
+          - sql
+          - transform
+          - deploy
+        expected_sources:
+          - git_commits
+          - change_history
+          - error_logs
+        priority: 3
+    dependency_checks:
+      - trace_upstream_table_metadata
+      - trace_downstream_mart_and_dashboard_impact
+    fallback_eligible: true
+
+  - id: gcp_service_degradation
+    display_name: "GCP Service Degradation or Misconfiguration"
+    description: "Google Cloud managed service (BigQuery, Cloud Storage, Pub/Sub, Dataflow, Cloud Run, Composer, etc.) degraded or misconfigured."
+    keywords:
+      - gcp
+      - bigquery
+      - pub/sub
+      - pubsub
+      - cloud storage
+      - gcs
+      - dataflow
+      - cloud composer
+      - cloud run
+      - gke
+      - cloud sql
+      - service unavailable
+      - backend error
+      - internal error 503
+      - 503 service unavailable
+      - slot exhaustion
+      - gcp quota
+      - resource exhausted
+      - region outage
+      - cloud status
+      - deadline exceeded
+      - google cloud
+    alert_types:
+      - cloud_service_degradation
+      - gcp_incident
+      - service_degradation
+      - latency_spike
+      - availability_drop
+    relevant_evidence_sources:
+      - metrics
+      - error_logs
+      - application_logs
+      - configuration
+      - change_history
+      - dependencies
+      - past_incidents
+    initial_checks:
+      - "Inspect cloud service error codes (503, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED)"
+      - "Check latency, error rate, slot/quota utilization metrics"
+      - "Review GCP service configuration and regional health indicators"
+    hypothesis_templates:
+      - id_suffix: gcp_platform_degradation
+        description: "Managed GCP service is experiencing degradation, elevated errors, or latency spikes"
+        evidence_signals:
+          - 503
+          - service unavailable
+          - backend error
+          - deadline exceeded
+          - bigquery
+          - pubsub
+          - pub/sub
+          - dataflow
+          - gcs
+          - cloud storage
+          - gcp
+          - outage
+          - degraded
+        expected_sources:
+          - error_logs
+          - metrics
+          - application_logs
+        priority: 1
+      - id_suffix: gcp_quota_or_slot_exhaustion
+        description: "GCP resource quota, BigQuery slots, or concurrency limits were exhausted"
+        evidence_signals:
+          - quota
+          - slot
+          - resource exhausted
+          - rate limit
+          - capacity
+          - throttling
+        expected_sources:
+          - metrics
+          - error_logs
+          - configuration
+        priority: 2
+      - id_suffix: gcp_config_mismatch
+        description: "Misconfigured GCP service setting (region, dataset, retention, topic, or scaling) caused failures"
+        evidence_signals:
+          - misconfig
+          - config
+          - region
+          - bucket
+          - dataset
+          - topic
+          - subscription
+          - invalid configuration
+        expected_sources:
+          - configuration
+          - change_history
+          - error_logs
+        priority: 3
+    dependency_checks:
+      - check_shared_cloud_service_consumers
+      - trace_downstream_pipeline_and_analytics_impact
+    fallback_eligible: true
+
+  - id: auth_permissions_connectivity
+    display_name: "Authentication, Permissions & Connectivity"
+    description: "IAM/RBAC denial, expired credentials/tokens, failed authentication, firewall/VPC block, or network/DB connectivity failure."
+    keywords:
+      - permission denied
+      - access denied
+      - unauthorized
+      - forbidden
+      - 401
+      - 403
+      - iam
+      - service account
+      - token expired
+      - invalid credentials
+      - authentication failed
+      - auth failed
+      - role missing
+      - rbac
+      - acl
+      - connection refused
+      - connection timed out
+      - network unreachable
+      - dns resolution
+      - ssl handshake
+      - tls error
+      - firewall
+      - vpc
+    alert_types:
+      - auth_failure
+      - permission_denied
+      - connectivity_error
+      - access_error
+    relevant_evidence_sources:
+      - error_logs
+      - configuration
+      - change_history
+      - application_logs
+      - dependencies
+      - past_incidents
+    initial_checks:
+      - "Inspect auth/IAM/network error codes (401, 403, PermissionDenied, ConnectionRefused)"
+      - "Check recent IAM policy, credential rotation, firewall, or VPC change history"
+      - "Confirm affected service account or connection endpoint scope"
+    hypothesis_templates:
+      - id_suffix: iam_permission_denied
+        description: "Service account or user lacks required IAM role/permission or ACL for the target resource"
+        evidence_signals:
+          - permission denied
+          - access denied
+          - 403
+          - forbidden
+          - iam
+          - service account
+          - role
+          - rbac
+          - acl
+        expected_sources:
+          - error_logs
+          - change_history
+          - configuration
+        priority: 1
+      - id_suffix: expired_or_invalid_credentials
+        description: "Authentication token, key, certificate, or password expired or became invalid"
+        evidence_signals:
+          - 401
+          - unauthorized
+          - token expired
+          - invalid credentials
+          - auth failed
+          - authentication failed
+          - certificate expired
+          - secret
+        expected_sources:
+          - error_logs
+          - configuration
+          - change_history
+        priority: 2
+      - id_suffix: network_connectivity_block
+        description: "Network path, firewall rule, VPC peering, DNS, or target endpoint blocked connectivity"
+        evidence_signals:
+          - connection refused
+          - connection timed out
+          - network unreachable
+          - dns
+          - ssl
+          - tls
+          - firewall
+          - vpc
+        expected_sources:
+          - error_logs
+          - configuration
+          - metrics
+        priority: 3
+    dependency_checks:
+      - identify_blocked_boundary_component
+      - trace_downstream_dependents
+    fallback_eligible: true
+
+  - id: infra_or_config_change
+    display_name: "Infrastructure or Configuration Change"
+    description: "Infrastructure provisioning, scaling, deployment, environment variable, or config change triggered degraded or failing behavior."
+    keywords:
+      - config change
+      - configuration change
+      - infrastructure change
+      - terraform
+      - helm
+      - kubernetes
+      - k8s
+      - env var
+      - environment variable
+      - misconfigured
+      - invalid config
+      - memory limit
+      - pool size
+      - max connections
+      - timeout configured
+      - deployment config
+      - yaml change
+      - parameter updated
+      - feature flag
+      - scaling policy
+      - replica count
+      - node pool
+    alert_types:
+      - config_drift
+      - infra_incident
+      - configuration_error
+      - resource_exhaustion
+      - deployment_issue
+    relevant_evidence_sources:
+      - change_history
+      - configuration
+      - error_logs
+      - metrics
+      - git_commits
+      - pipeline_execution_history
+      - dependencies
+    initial_checks:
+      - "Review configuration and infrastructure change history prior to symptom onset"
+      - "Verify whether runtime logs and metrics show direct causal linkage to the changed parameter"
+      - "Compare current config state against baseline expectations"
+    hypothesis_templates:
+      - id_suffix: config_regression
+        description: "A recent configuration or infrastructure parameter change directly caused the failure"
+        evidence_signals:
+          - config
+          - parameter
+          - env var
+          - memory limit
+          - pool size
+          - max connections
+          - terraform
+          - helm
+          - kubernetes
+          - updated
+          - changed
+          - invalid
+          - misconfig
+        expected_sources:
+          - change_history
+          - configuration
+          - error_logs
+          - metrics
+        priority: 1
+      - id_suffix: resource_limit_mismatch
+        description: "Allocated infrastructure resources (memory/CPU/connections/timeouts) are insufficient after change"
+        evidence_signals:
+          - memory
+          - cpu
+          - limit
+          - connections
+          - exhausted
+          - oom
+          - timeout
+          - throttled
+        expected_sources:
+          - metrics
+          - configuration
+          - error_logs
+        priority: 2
+      - id_suffix: unrelated_change_check
+        description: "A recent deployment/change occurred nearby in time but lacks causal link to the failure"
+        evidence_signals:
+          - deploy
+          - release
+          - updated
+        expected_sources:
+          - change_history
+          - error_logs
+        priority: 3
+    dependency_checks:
+      - correlate_change_timestamp_with_first_error
+      - map_config_blast_radius
+    fallback_eligible: true
+
+  - id: api_rate_limit_dependency
+    display_name: "API Failures, Rate Limits & Dependency Issues"
+    description: "External or internal API returned HTTP 429/5xx, rate limits, throttling, circuit-breaker trips, or upstream timeouts."
+    keywords:
+      - rate limit
+      - rate-limit
+      - too many requests
+      - 429
+      - throttled
+      - throttling
+      - api failure
+      - api error
+      - external api
+      - 502
+      - 504
+      - bad gateway
+      - gateway timeout
+      - circuit breaker
+      - upstream api
+      - endpoint timeout
+      - quota exceeded
+      - requests per minute
+      - carrier api
+      - third-party api
+    alert_types:
+      - api_failure
+      - rate_limit
+      - dependency_failure
+      - http_error_spike
+    relevant_evidence_sources:
+      - error_logs
+      - metrics
+      - application_logs
+      - pipeline_execution_history
+      - configuration
+      - dependencies
+      - past_incidents
+    initial_checks:
+      - "Inspect HTTP status codes (429, 502, 503, 504) and retry/backoff logs"
+      - "Review request volume, error rate, and latency metrics against API rate limits"
+      - "Identify affected external dependency and downstream dependent workflows"
+    hypothesis_templates:
+      - id_suffix: api_rate_limit_exceeded
+        description: "External or upstream API throttled requests due to exceeded rate limits (HTTP 429)"
+        evidence_signals:
+          - 429
+          - rate limit
+          - rate-limit
+          - too many requests
+          - throttled
+          - throttling
+          - quota exceeded
+          - requests per minute
+        expected_sources:
+          - error_logs
+          - metrics
+          - application_logs
+        priority: 1
+      - id_suffix: upstream_api_outage
+        description: "External/dependency API is returning server errors (5xx) or timing out"
+        evidence_signals:
+          - 502
+          - 503
+          - 504
+          - bad gateway
+          - gateway timeout
+          - upstream api
+          - api error
+          - circuit breaker
+          - timeout
+        expected_sources:
+          - error_logs
+          - metrics
+          - application_logs
+        priority: 2
+      - id_suffix: traffic_spike_or_bad_backoff
+        description: "Burst traffic or missing retry/backoff logic amplified API request rate beyond configured limits"
+        evidence_signals:
+          - spike
+          - burst
+          - retry
+          - backoff
+          - volume
+          - concurrent
+        expected_sources:
+          - metrics
+          - configuration
+          - application_logs
+        priority: 3
+    dependency_checks:
+      - isolate_external_dependency_node
+      - trace_downstream_pipeline_and_api_consumers
+    fallback_eligible: true
+
+  - id: data_quality_source_condition
+    display_name: "Data-Quality or Unexpected Source-Data Condition"
+    description: "Source payload contained nulls, duplicates, invalid domain values, corrupt encodings, anomalous volume, or out-of-range records."
+    keywords:
+      - data quality
+      - duplicate
+      - duplicates
+      - duplicate key
+      - null value
+      - unexpected null
+      - invalid value
+      - corrupt
+      - malformed record
+      - anomalous volume
+      - row count drop
+      - negative weight
+      - out of range
+      - constraint violation
+      - uniqueness violation
+      - completeness
+      - bad data
+      - quality check failed
+      - great expectations
+      - dq check
+      - encoding error
+      - invalid format
+    alert_types:
+      - data_quality
+      - anomaly_detection
+      - completeness_check
+      - freshness_or_quality
+    relevant_evidence_sources:
+      - source_data
+      - error_logs
+      - metrics
+      - pipeline_metadata
+      - application_logs
+      - change_history
+      - dependencies
+    initial_checks:
+      - "Inspect data-quality check failures and source-data profile anomalies"
+      - "Quantify null rate, duplicate ratio, invalid values, or row count deviations"
+      - "Trace upstream source system and downstream analytics impact"
+    hypothesis_templates:
+      - id_suffix: unexpected_source_records
+        description: "Source dataset contains unexpected duplicates, nulls, invalid domain values, or corrupt records"
+        evidence_signals:
+          - duplicate
+          - null
+          - invalid value
+          - corrupt
+          - malformed
+          - negative
+          - out of range
+          - uniqueness
+          - constraint
+          - data quality
+          - bad data
+          - quality check
+        expected_sources:
+          - source_data
+          - error_logs
+          - metrics
+        priority: 1
+      - id_suffix: source_volume_anomaly
+        description: "Source feed delivered an anomalous record count (spike or drop) violating baseline expectations"
+        evidence_signals:
+          - row count
+          - volume
+          - anomalous
+          - spike
+          - drop
+          - empty payload
+          - missing records
+        expected_sources:
+          - metrics
+          - source_data
+          - application_logs
+        priority: 2
+      - id_suffix: ingestion_validation_rule_drift
+        description: "Data quality validation thresholds were overly strict or misconfigured"
+        evidence_signals:
+          - threshold
+          - expectation
+          - rule updated
+          - validation rule
+        expected_sources:
+          - configuration
+          - change_history
+        priority: 3
+    dependency_checks:
+      - identify_originating_source_feed
+      - flag_contaminated_downstream_tables
+    fallback_eligible: true
+
+  - id: app_or_framework_defect
+    display_name: "Framework or Application-Code Defect"
+    description: "Unhandled exception, regression, null pointer, dependency version bug, or framework defect introduced by application code."
+    keywords:
+      - nullpointerexception
+      - nullpointer
+      - attributeerror
+      - keyerror
+      - typeerror
+      - indexerror
+      - valueerror
+      - unhandled exception
+      - stack trace
+      - traceback
+      - regression
+      - bug
+      - code change
+      - segmentation fault
+      - panic
+      - runtimeerror
+      - serializationerror
+      - library mismatch
+      - dependency version
+      - framework error
+      - application error
+      - crash
+      - 500 internal server error
+    alert_types:
+      - application_error
+      - exception_spike
+      - crash_loop
+      - code_regression
+      - service_error
+    relevant_evidence_sources:
+      - error_logs
+      - git_commits
+      - application_logs
+      - change_history
+      - metrics
+      - pipeline_execution_history
+      - dependencies
+    initial_checks:
+      - "Inspect exception type, stack trace, and failing module/method in error logs"
+      - "Correlate failure timestamp with recent Git commits touching the failing component"
+      - "Verify error rate metrics before and after the suspected code change"
+    hypothesis_templates:
+      - id_suffix: code_regression_from_commit
+        description: "A recent application code commit introduced a runtime defect/exception in the failing component"
+        evidence_signals:
+          - commit
+          - nullpointer
+          - attributeerror
+          - keyerror
+          - typeerror
+          - indexerror
+          - valueerror
+          - unhandled exception
+          - stack trace
+          - traceback
+          - regression
+          - exception
+          - crash
+        expected_sources:
+          - git_commits
+          - error_logs
+          - application_logs
+        priority: 1
+      - id_suffix: framework_library_incompatibility
+        description: "Framework or dependency version upgrade caused incompatible runtime behavior"
+        evidence_signals:
+          - framework
+          - library
+          - version
+          - incompatible
+          - import error
+          - modulenotfounderror
+          - deprecated
+          - upgrade
+        expected_sources:
+          - error_logs
+          - git_commits
+          - configuration
+        priority: 2
+      - id_suffix: edge_case_input_crash
+        description: "Application code failed to handle an unexpected input payload or boundary condition"
+        evidence_signals:
+          - parse
+          - deserialize
+          - payload
+          - edge case
+          - invalid input
+          - none
+          - null
+        expected_sources:
+          - error_logs
+          - source_data
+        priority: 3
+    dependency_checks:
+      - trace_exception_origin_service
+      - trace_downstream_callers_impacted
+    fallback_eligible: true
+
+  - id: unknown_fallback
+    display_name: "Unknown / Unclassified Failure (Fallback)"
+    description: "Generic evidence-first investigation playbook activated when signals do not match a known failure class with sufficient confidence."
+    keywords: []
+    alert_types: []
+    relevant_evidence_sources:
+      - error_logs
+      - application_logs
+      - metrics
+      - pipeline_execution_history
+      - change_history
+      - configuration
+      - git_commits
+      - source_data
+      - pipeline_metadata
+      - dependencies
+      - past_incidents
+    initial_checks:
+      - "Collect all available evidence across every connected read-only source"
+      - "Reconstruct chronological timeline from timestamped events"
+      - "Trace upstream and downstream component dependencies to isolate anomaly origin"
+      - "Evaluate broad fault-domain hypotheses and report honest uncertainty"
+    hypothesis_templates:
+      - id_suffix: generic_component_fault
+        description: "Internal fault or anomalous runtime condition occurred within the first affected component"
+        evidence_signals:
+          - error
+          - fail
+          - anomaly
+          - exception
+          - unusual
+          - degraded
+        expected_sources:
+          - error_logs
+          - application_logs
+          - metrics
+        priority: 1
+      - id_suffix: generic_external_or_change_trigger
+        description: "An external dependency, undocumented change, or environmental shift triggered the anomaly"
+        evidence_signals:
+          - change
+          - update
+          - external
+          - deploy
+          - config
+        expected_sources:
+          - change_history
+          - configuration
+          - git_commits
+        priority: 2
+      - id_suffix: insufficient_telemetry
+        description: "Available telemetry is insufficient to classify or isolate a definitive failure mechanism"
+        evidence_signals: []
+        expected_sources:
+          - error_logs
+          - metrics
+          - pipeline_execution_history
+        priority: 3
+    dependency_checks:
+      - trace_full_component_graph
+      - identify_earliest_anomalous_node
+    fallback_eligible: false

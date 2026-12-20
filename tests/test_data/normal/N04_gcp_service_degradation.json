@@ -1,0 +1,40 @@
+{
+  "test_case_id": "N04",
+  "test_case_name": "GCP service degradation",
+  "description": "BigQuery and Pub/Sub managed GCP services returning HTTP 503 service unavailable and DEADLINE_EXCEEDED errors.",
+  "expected_behavior": {
+    "detection": { "is_incident": true, "classification_status": "confirmed", "first_affected_component": "bigquery_ingestion_svc" },
+    "failure_class": "gcp_service_degradation",
+    "severity_allowed": ["high", "critical"],
+    "investigation": { "min_evidence": 3, "require_supported_hypothesis": true, "require_timeline": true },
+    "diagnosis": { "require_evidence_ids": true, "require_causal_chain": true }
+  },
+  "input": {
+    "incident_id": "INC-N04",
+    "timestamp": "2026-12-20T12:00:00Z",
+    "alert": {
+      "type": "cloud_service_degradation",
+      "severity": "critical",
+      "component": "shipment_event_stream",
+      "message": "GCP BigQuery streaming inserts experiencing elevated 503 errors and latency spikes"
+    },
+    "platform": { "name": "gcp_data_platform", "environment": "production", "cloud_provider": "gcp", "region": "us-central1" },
+    "components": [
+      { "name": "bigquery_ingestion_svc", "type": "cloud_service" },
+      { "name": "shipment_event_stream", "type": "pipeline" },
+      { "name": "operations_console", "type": "dashboard" }
+    ],
+    "dependencies": [
+      { "source": "bigquery_ingestion_svc", "target": "shipment_event_stream" },
+      { "source": "shipment_event_stream", "target": "operations_console" }
+    ],
+    "logs": [
+      { "timestamp": "2026-12-20T11:52:00Z", "component": "bigquery_ingestion_svc", "level": "ERROR", "message": "Google Cloud BigQuery backend error: 503 Service Unavailable and DEADLINE_EXCEEDED in us-central1" },
+      { "timestamp": "2026-12-20T11:54:00Z", "component": "bigquery_ingestion_svc", "level": "ERROR", "message": "GCP slot exhaustion: resource exhausted while executing streaming load jobs" }
+    ],
+    "metrics": [
+      { "name": "bigquery_503_error_rate", "component": "bigquery_ingestion_svc", "value": 42.5, "expected_max": 1.0, "unit": "%", "timestamp": "2026-12-20T11:55:00Z" },
+      { "name": "query_p95_latency_ms", "component": "bigquery_ingestion_svc", "value": 18400, "expected_max": 2500, "unit": "ms", "timestamp": "2026-12-20T11:56:00Z" }
+    ]
+  }
+}
