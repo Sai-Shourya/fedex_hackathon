@@ -4,7 +4,7 @@
 
 A strictly **read-only**, evidence-grounded, multi-agent AI platform that detects incidents, classifies failure domains, evaluates severity, investigates across multiple read-only evidence sources, traces dependencies (safely handling cycles), reconstructs chronological timelines, evaluates hypotheses, and produces validated structured JSON diagnoses alongside human-readable reports and an interactive React dashboard.
 
-> **Scope Notice:** This implementation focuses exclusively on **Round 1** (Observe/Detect → Investigate → Diagnose). All tools are strictly read-only (`READ_ONLY = True`). Automated remediation and human-in-the-loop approval workflows are intentionally deferred to Round 2 via `round2_hooks` extension placeholders.
+> **Scope Notice:** This implementation covers Round 1 (Observe/Detect → Investigate → Diagnose) and ends with a diagnosis package and report. Remediation recommendations and the human approval gate are later-stage scope; `round2_hooks` are status metadata only and do not implement either workflow.
 
 ---
 
@@ -207,6 +207,18 @@ Add a new entry under `playbooks:` in `config/failure_classes.yaml` and restart 
 - **Sensitive Data Redaction:** API keys, JWT/Bearer tokens, DB credentials, private keys, emails, phones, cards, and SSNs are masked before storage or display.
 
 ---
+
+## Generating Round 1 Deliverables
+
+Generate fresh JSON diagnosis packages and step-by-step traces for every bundled normal and special practice fixture:
+
+```bash
+python scripts/generate_round1_outputs.py
+```
+
+Packages are written to `outputs/sample_diagnoses/`; traces are written to `outputs/traces/`. The script invokes the same orchestrator used by the API. Evaluation bundles can be added to `tests/test_data/normal/` or `tests/test_data/special/` and included by rerunning the command.
+
+See [docs/round1_design.md](docs/round1_design.md) for the concise design document. Optional live LLM providers send diagnosis prompts to the configured external provider; set `LLM_PROVIDER=none` to keep diagnosis processing local.
 
 ## Known Limitations
 

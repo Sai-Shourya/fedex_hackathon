@@ -1,0 +1,31 @@
+{
+  "fixture": "S16_malformed_json.json",
+  "status": "rejected_invalid_incident_bundle",
+  "validation_errors": [
+    {
+      "field": "incident_id",
+      "message": "String should have at least 1 character"
+    },
+    {
+      "field": "alert.severity",
+      "message": "Value error, Invalid alert severity 'extreme_invalid_level'. Allowed: ['critical', 'high', 'info', 'low', 'medium', 'warning']"
+    },
+    {
+      "field": "alert.component",
+      "message": "String should have at least 1 character"
+    },
+    {
+      "field": "alert.message",
+      "message": "Field required"
+    },
+    {
+      "field": "platform",
+      "message": "Field required"
+    },
+    {
+      "field": "metrics.0.value",
+      "message": "Input should be a valid number, unable to parse string as a number"
+    }
+  ],
+  "human_readable_report": "# Fixture rejected: S16_malformed_json.json\n\nThe input did not meet the incident bundle schema, so no diagnosis was produced.\n- incident_id: String should have at least 1 character\n- alert.severity: Value error, Invalid alert severity 'extreme_invalid_level'. Allowed: ['critical', 'high', 'info', 'low', 'medium', 'warning']\n- alert.component: String should have at least 1 character\n- alert.message: Field required\n- platform: Field required\n- metrics.0.value: Input should be a valid number, unable to parse string as a number"
+}

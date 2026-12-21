@@ -2,20 +2,21 @@
   {
     "iteration": 1,
     "stage": "evidence_collection",
-    "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, metadata_reader, incident_history_reader (6 total records, 0 newly added)",
+    "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, metadata_reader, incident_history_reader (7 total records, 0 newly added)",
     "tool_name": "log_reader,metrics_reader,pipeline_reader,config_reader,metadata_reader,incident_history_reader",
     "reason": "Initial investigation using playbook 'data_pipeline_failure' (8 sources)",
-    "new_evidence_count": 6,
+    "new_evidence_count": 7,
     "evidence_ids": [
       "EV-001",
       "EV-002",
       "EV-003",
       "EV-004",
       "EV-005",
-      "EV-006"
+      "EV-006",
+      "EV-007"
     ],
     "hypothesis_changed": false,
-    "timestamp": "2026-12-20T17:55:56Z"
+    "timestamp": "2026-12-21T10:49:16Z"
   },
   {
     "iteration": 1,
@@ -26,20 +27,21 @@
     "new_evidence_count": 0,
     "evidence_ids": [],
     "hypothesis_changed": false,
-    "timestamp": "2026-12-20T17:55:56Z"
+    "timestamp": "2026-12-21T10:49:16Z"
   },
   {
     "iteration": 1,
     "stage": "timeline_reconstruction",
-    "action": "Built timeline with 5 timestamped event(s); preserved 1 untimestamped record(s)",
+    "action": "Built timeline with 5 timestamped event(s); preserved 2 untimestamped record(s)",
     "tool_name": "timeline_builder",
     "reason": "Establish causal ordering without fabricating missing timestamps",
     "new_evidence_count": 0,
     "evidence_ids": [
-      "EV-006"
+      "EV-001",
+      "EV-007"
     ],
     "hypothesis_changed": false,
-    "timestamp": "2026-12-20T17:55:56Z"
+    "timestamp": "2026-12-21T10:49:16Z"
   },
   {
     "iteration": 1,
@@ -49,15 +51,15 @@
     "reason": "Evaluate playbook 'data_pipeline_failure' hypotheses and cross-source contradictions",
     "new_evidence_count": 0,
     "evidence_ids": [
-      "EV-001",
-      "EV-004",
+      "EV-002",
       "EV-005",
-      "EV-001",
-      "EV-004",
+      "EV-006",
+      "EV-002",
       "EV-005",
-      "EV-002"
+      "EV-006",
+      "EV-003"
     ],
     "hypothesis_changed": true,
-    "timestamp": "2026-12-20T17:55:56Z"
+    "timestamp": "2026-12-21T10:49:16Z"
   }
 ]

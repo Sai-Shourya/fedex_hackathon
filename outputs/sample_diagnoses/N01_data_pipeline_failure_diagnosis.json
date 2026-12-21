@@ -61,10 +61,10 @@
     "business_impact": "Production data flow impacted from 'parcel_etl_pipeline' through 2 downstream component(s), including 'parcel_tracking_dashboard': Parcel tracking SLA breached: dashboard has not refreshed for 60 minutes",
     "detection_reasoning": "Confirmed by 4 failure evidence record(s) across error_logs, metrics, pipeline_execution_history. Upstream dependency tracing shifted first affected component from 'parcel_tracking_dashboard' to 'parcel_etl_pipeline'.",
     "supporting_evidence_ids": [
-      "EV-001",
-      "EV-003",
+      "EV-002",
       "EV-004",
-      "EV-005"
+      "EV-005",
+      "EV-006"
     ],
     "alert_groups": [
       {
@@ -90,9 +90,9 @@
         "description": "Pipeline execution failed due to runtime failure, resource exhaustion, or unhandled task error",
         "status": "supported",
         "evidence_ids": [
-          "EV-001",
-          "EV-004",
-          "EV-005"
+          "EV-002",
+          "EV-005",
+          "EV-006"
         ],
         "contradicting_evidence_ids": [],
         "score": 0.95,
@@ -104,9 +104,9 @@
         "description": "Pipeline exceeded compute capacity, memory limit, or concurrency quota",
         "status": "supported",
         "evidence_ids": [
-          "EV-001",
-          "EV-004",
-          "EV-005"
+          "EV-002",
+          "EV-005",
+          "EV-006"
         ],
         "contradicting_evidence_ids": [],
         "score": 0.95,
@@ -118,7 +118,7 @@
         "description": "Upstream dependency failed or did not deliver data on time, starving the pipeline",
         "status": "supported",
         "evidence_ids": [
-          "EV-002"
+          "EV-003"
         ],
         "contradicting_evidence_ids": [],
         "score": 0.67,
@@ -143,7 +143,7 @@
         "component": "parcel_etl_pipeline",
         "source": "metrics",
         "evidence_ids": [
-          "EV-004"
+          "EV-005"
         ]
       },
       {
@@ -152,7 +152,7 @@
         "component": "parcel_etl_pipeline",
         "source": "error_logs",
         "evidence_ids": [
-          "EV-001"
+          "EV-002"
         ]
       },
       {
@@ -161,7 +161,7 @@
         "component": "parcel_etl_pipeline",
         "source": "pipeline_execution_history",
         "evidence_ids": [
-          "EV-005"
+          "EV-006"
         ]
       },
       {
@@ -170,7 +170,7 @@
         "component": "parcel_warehouse",
         "source": "application_logs",
         "evidence_ids": [
-          "EV-002"
+          "EV-003"
         ]
       },
       {
@@ -179,12 +179,13 @@
         "component": "parcel_tracking_dashboard",
         "source": "metrics",
         "evidence_ids": [
-          "EV-003"
+          "EV-004"
         ]
       }
     ],
     "untimestamped_evidence_ids": [
-      "EV-006"
+      "EV-001",
+      "EV-007"
     ],
     "affected_components": [
       "parcel_etl_pipeline",
@@ -194,6 +195,25 @@
     "evidence": [
       {
         "evidence_id": "EV-001",
+        "source": "alert_signal",
+        "component": "parcel_tracking_dashboard",
+        "timestamp": null,
+        "description": "Parcel tracking SLA breached: dashboard has not refreshed for 60 minutes",
+        "content": "Parcel tracking SLA breached: dashboard has not refreshed for 60 minutes",
+        "relevance": 1.0,
+        "data_origin": "incident_bundle",
+        "tool_name": "alert_ingestion",
+        "masked_fields": [],
+        "flags": [
+          "input_signal"
+        ],
+        "metadata": {
+          "alert_type": "pipeline_failure",
+          "severity": "high"
+        }
+      },
+      {
+        "evidence_id": "EV-002",
         "source": "error_logs",
         "component": "parcel_etl_pipeline",
         "timestamp": "2026-12-20T08:05:00Z",
@@ -210,7 +230,7 @@
         }
       },
       {
-        "evidence_id": "EV-002",
+        "evidence_id": "EV-003",
         "source": "application_logs",
         "component": "parcel_warehouse",
         "timestamp": "2026-12-20T08:10:00Z",
@@ -227,7 +247,7 @@
         }
       },
       {
-        "evidence_id": "EV-003",
+        "evidence_id": "EV-004",
         "source": "metrics",
         "component": "parcel_tracking_dashboard",
         "timestamp": "2026-12-20T08:28:00Z",
@@ -248,7 +268,7 @@
         }
       },
       {
-        "evidence_id": "EV-004",
+        "evidence_id": "EV-005",
         "source": "metrics",
         "component": "parcel_etl_pipeline",
         "timestamp": "2026-12-20T08:04:00Z",
@@ -269,7 +289,7 @@
         }
       },
       {
-        "evidence_id": "EV-005",
+        "evidence_id": "EV-006",
         "source": "pipeline_execution_history",
         "component": "parcel_etl_pipeline",
         "timestamp": "2026-12-20T08:05:00Z",
@@ -288,7 +308,7 @@
         }
       },
       {
-        "evidence_id": "EV-006",
+        "evidence_id": "EV-007",
         "source": "dependencies",
         "component": "parcel_tracking_dashboard",
         "timestamp": null,
@@ -352,20 +372,21 @@
       {
         "iteration": 1,
         "stage": "evidence_collection",
-        "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, metadata_reader, incident_history_reader (6 total records, 0 newly added)",
+        "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, metadata_reader, incident_history_reader (7 total records, 0 newly added)",
         "tool_name": "log_reader,metrics_reader,pipeline_reader,config_reader,metadata_reader,incident_history_reader",
         "reason": "Initial investigation using playbook 'data_pipeline_failure' (8 sources)",
-        "new_evidence_count": 6,
+        "new_evidence_count": 7,
         "evidence_ids": [
           "EV-001",
           "EV-002",
           "EV-003",
           "EV-004",
           "EV-005",
-          "EV-006"
+          "EV-006",
+          "EV-007"
         ],
         "hypothesis_changed": false,
-        "timestamp": "2026-12-20T17:55:56Z"
+        "timestamp": "2026-12-21T10:49:16Z"
       },
       {
         "iteration": 1,
@@ -376,20 +397,21 @@
         "new_evidence_count": 0,
         "evidence_ids": [],
         "hypothesis_changed": false,
-        "timestamp": "2026-12-20T17:55:56Z"
+        "timestamp": "2026-12-21T10:49:16Z"
       },
       {
         "iteration": 1,
         "stage": "timeline_reconstruction",
-        "action": "Built timeline with 5 timestamped event(s); preserved 1 untimestamped record(s)",
+        "action": "Built timeline with 5 timestamped event(s); preserved 2 untimestamped record(s)",
         "tool_name": "timeline_builder",
         "reason": "Establish causal ordering without fabricating missing timestamps",
         "new_evidence_count": 0,
         "evidence_ids": [
-          "EV-006"
+          "EV-001",
+          "EV-007"
         ],
         "hypothesis_changed": false,
-        "timestamp": "2026-12-20T17:55:56Z"
+        "timestamp": "2026-12-21T10:49:16Z"
       },
       {
         "iteration": 1,
@@ -399,23 +421,23 @@
         "reason": "Evaluate playbook 'data_pipeline_failure' hypotheses and cross-source contradictions",
         "new_evidence_count": 0,
         "evidence_ids": [
-          "EV-001",
-          "EV-004",
+          "EV-002",
           "EV-005",
-          "EV-001",
-          "EV-004",
+          "EV-006",
+          "EV-002",
           "EV-005",
-          "EV-002"
+          "EV-006",
+          "EV-003"
         ],
         "hypothesis_changed": true,
-        "timestamp": "2026-12-20T17:55:56Z"
+        "timestamp": "2026-12-21T10:49:16Z"
       }
     ]
   },
   "diagnosis": {
     "symptom": "Parcel tracking SLA breached: dashboard has not refreshed for 60 minutes",
     "immediate_failure": "Component 'parcel_etl_pipeline' logged error: [ERROR] Airflow DAG failed: task extract_manifest failed with exit code 137 (OOMKilled) after retry exhausted",
-    "root_cause": "Pipeline execution failed due to runtime failure, resource exhaustion, or unhandled task error \u2014 Key evidence (EV-001): [ERROR] Airflow DAG failed: task extract_manifest failed with exit code 137 (OOMKilled) after retry exhausted \u2014 Competing unresolved hypothesis: Pipeline exceeded compute capacity, memory limit, or concurrency quota",
+    "root_cause": "Pipeline execution failed due to runtime failure, resource exhaustion, or unhandled task error — Key evidence (EV-002): [ERROR] Airflow DAG failed: task extract_manifest failed with exit code 137 (OOMKilled) after retry exhausted — Competing unresolved hypothesis: Pipeline exceeded compute capacity, memory limit, or concurrency quota",
     "downstream_consequences": [
       "Component 'parcel_warehouse' is downstream of 'parcel_etl_pipeline' and potentially degraded or stale.",
       "Component 'parcel_tracking_dashboard' is downstream of 'parcel_etl_pipeline' and potentially degraded or stale."
@@ -429,10 +451,10 @@
     "confidence": {
       "score": 0.72,
       "level": "medium",
-      "explanation": "6 evidence record(s) across 5 source(s) support the diagnosis; missing telemetry (change_history_or_git_commits, configurations) limits certainty; multiple competing hypotheses remain plausible.",
+      "explanation": "7 evidence record(s) across 6 source(s) support the diagnosis; missing telemetry (change_history_or_git_commits, configurations) limits certainty; multiple competing hypotheses remain plausible.",
       "factors": {
-        "evidence_count": 6,
-        "source_diversity": 5,
+        "evidence_count": 7,
+        "source_diversity": 6,
         "supported_hypotheses": 3,
         "inconclusive_hypotheses": 1,
         "contradictions": 0,
@@ -445,16 +467,36 @@
       }
     },
     "evidence_ids": [
-      "EV-001",
-      "EV-004",
-      "EV-005"
+      "EV-002",
+      "EV-005",
+      "EV-006"
     ],
+    "claim_evidence": {
+      "symptom": [
+        "EV-001"
+      ],
+      "immediate_failure": [
+        "EV-002",
+        "EV-005",
+        "EV-006"
+      ],
+      "root_cause": [
+        "EV-002",
+        "EV-005",
+        "EV-006"
+      ],
+      "causal_chain": [
+        "EV-002",
+        "EV-005",
+        "EV-006"
+      ]
+    },
     "missing_evidence": [
       "change_history_or_git_commits",
       "configurations"
     ],
     "uncertainties": [
-      "1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.",
+      "2 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.",
       "Multiple competing hypotheses remain plausible (3 supported): 'Pipeline execution failed due to runtime failure, resource exhaustion, or unhandled task error' and 'Pipeline exceeded compute capacity, memory limit, or concurrency quota'."
     ],
     "validation_passed": true,
@@ -471,7 +513,7 @@
       "incident_history_reader"
     ],
     "investigation_iterations": 1,
-    "execution_time_seconds": 0.0055,
+    "execution_time_seconds": 0.0033,
     "model_name": "deterministic-engine-v1",
     "llm_mode": "deterministic_fallback",
     "prompt_version": "r1-v1.0.0",
@@ -481,13 +523,13 @@
     "data_origins_used": [
       "incident_bundle"
     ],
-    "timestamp": "2026-12-20T17:55:56Z"
+    "timestamp": "2026-12-21T10:49:16Z"
   },
-  "human_readable_report": "# Incident Diagnosis Report \u2014 INC-N01\n\n## 1. Detection Summary\n- **Status:** Confirmed\n- **Confirmed Incident:** Yes\n- **Failure Class:** Data Pipeline Failure (`data_pipeline_failure`)\n- **Severity:** CRITICAL (score: 100.0/100)\n- **First Affected Component:** `parcel_etl_pipeline`\n- **Business Impact:** Production data flow impacted from 'parcel_etl_pipeline' through 2 downstream component(s), including 'parcel_tracking_dashboard': Parcel tracking SLA breached: dashboard has not refreshed for 60 minutes\n- **Reasoning:** Confirmed by 4 failure evidence record(s) across error_logs, metrics, pipeline_execution_history. Upstream dependency tracing shifted first affected component from 'parcel_tracking_dashboard' to 'parcel_etl_pipeline'.\n\n## 2. Root Cause Diagnosis\n- **Observed Symptom:** Parcel tracking SLA breached: dashboard has not refreshed for 60 minutes\n- **Immediate Failure:** Component 'parcel_etl_pipeline' logged error: [ERROR] Airflow DAG failed: task extract_manifest failed with exit code 137 (OOMKilled) after retry exhausted\n- **Root Cause:** Pipeline execution failed due to runtime failure, resource exhaustion, or unhandled task error \u2014 Key evidence (EV-001): [ERROR] Airflow DAG failed: task extract_manifest failed with exit code 137 (OOMKilled) after retry exhausted \u2014 Competing unresolved hypothesis: Pipeline exceeded compute capacity, memory limit, or concurrency quota\n- **Confidence:** MEDIUM (0.72) \u2014 6 evidence record(s) across 5 source(s) support the diagnosis; missing telemetry (change_history_or_git_commits, configurations) limits certainty; multiple competing hypotheses remain plausible.\n- **Supporting Evidence IDs:** EV-001, EV-004, EV-005\n\n### Causal Chain\n1. Pipeline execution failed due to runtime failure, resource exhaustion, or unhandled task error\n2. Component 'parcel_etl_pipeline' logged error: [ERROR] Airflow DAG failed: task extract_manifest failed with exit code 137 (OOMKilled) after retry exhausted\n3. Failure propagated downstream from 'parcel_etl_pipeline' to: parcel_warehouse, parcel_tracking_dashboard\n4. Observed symptom on 'parcel_tracking_dashboard': Parcel tracking SLA breached: dashboard has not refreshed for 60 minutes\n\n### Downstream Consequences\n- Component 'parcel_warehouse' is downstream of 'parcel_etl_pipeline' and potentially degraded or stale.\n- Component 'parcel_tracking_dashboard' is downstream of 'parcel_etl_pipeline' and potentially degraded or stale.\n\n### Missing Evidence\n- change_history_or_git_commits\n- configurations\n\n### Uncertainties & Advisories\n- 1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.\n- Multiple competing hypotheses remain plausible (3 supported): 'Pipeline execution failed due to runtime failure, resource exhaustion, or unhandled task error' and 'Pipeline exceeded compute capacity, memory limit, or concurrency quota'.\n\n## 3. Hypotheses Evaluated\n- **HYP-001 [SUPPORTED]** (0.95): Pipeline execution failed due to runtime failure, resource exhaustion, or unhandled task error \u2014 Evidence: EV-001, EV-004, EV-005\n- **HYP-003 [SUPPORTED]** (0.95): Pipeline exceeded compute capacity, memory limit, or concurrency quota \u2014 Evidence: EV-001, EV-004, EV-005\n- **HYP-002 [SUPPORTED]** (0.67): Upstream dependency failed or did not deliver data on time, starving the pipeline \u2014 Evidence: EV-002\n- **HYP-004 [INCONCLUSIVE]** (0.12): Database connectivity or network failure prevented downstream writes \u2014 Evidence: none\n\n## 4. Reconstructed Timeline\n- `2026-12-20T08:04:00Z` \u2014 **parcel_etl_pipeline** (metrics): Metric worker_memory_percent=99.4 (exceeds expected_max=85.0) [EV-004]\n- `2026-12-20T08:05:00Z` \u2014 **parcel_etl_pipeline** (error_logs): [ERROR] Airflow DAG failed: task extract_manifest failed with exit code 137 (OOMKilled) after retry exhausted [EV-001]\n- `2026-12-20T08:05:00Z` \u2014 **parcel_etl_pipeline** (pipeline_execution_history): Pipeline run 'parcel_etl_pipeline' status=FAILED | run_id=run-8821 | exit_code=137 | duration=412.0s | error=Job failed: OOMKilled worker lost [EV-005]\n- `2026-12-20T08:10:00Z` \u2014 **parcel_warehouse** (application_logs): [WARN] No new batch partitions received from upstream pipeline [EV-002]\n- `2026-12-20T08:28:00Z` \u2014 **parcel_tracking_dashboard** (metrics): Metric table_freshness_minutes=60.0 (exceeds expected_max=15.0) [EV-003]\n\n*Untimestamped evidence preserved without fabricated timestamps:* EV-006\n\n## 5. Execution Metadata\n- **Tools Called:** log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader, incident_history_reader\n- **Investigation Iterations:** 1\n- **Execution Time:** 0.0055s\n- **Model / Mode:** `deterministic-engine-v1` (`deterministic_fallback`)\n- **Read-Only Enforced:** Yes\n- **Prompt / Config Version:** `r1-v1.0.0`\n\n> **Round 1 Scope Notice:** This platform operates strictly read-only. Automated remediation and human-approval workflows are deferred to Round 2.",
+  "human_readable_report": "# Incident Diagnosis Report — INC-N01\n\n## 1. Detection Summary\n- **Status:** Confirmed\n- **Confirmed Incident:** Yes\n- **Failure Class:** Data Pipeline Failure (`data_pipeline_failure`)\n- **Severity:** CRITICAL (score: 100.0/100)\n- **First Affected Component:** `parcel_etl_pipeline`\n- **Business Impact:** Production data flow impacted from 'parcel_etl_pipeline' through 2 downstream component(s), including 'parcel_tracking_dashboard': Parcel tracking SLA breached: dashboard has not refreshed for 60 minutes\n- **Reasoning:** Confirmed by 4 failure evidence record(s) across error_logs, metrics, pipeline_execution_history. Upstream dependency tracing shifted first affected component from 'parcel_tracking_dashboard' to 'parcel_etl_pipeline'.\n\n## 2. Root Cause Diagnosis\n- **Observed Symptom:** Parcel tracking SLA breached: dashboard has not refreshed for 60 minutes\n- **Immediate Failure:** Component 'parcel_etl_pipeline' logged error: [ERROR] Airflow DAG failed: task extract_manifest failed with exit code 137 (OOMKilled) after retry exhausted\n- **Root Cause:** Pipeline execution failed due to runtime failure, resource exhaustion, or unhandled task error — Key evidence (EV-002): [ERROR] Airflow DAG failed: task extract_manifest failed with exit code 137 (OOMKilled) after retry exhausted — Competing unresolved hypothesis: Pipeline exceeded compute capacity, memory limit, or concurrency quota\n- **Confidence:** MEDIUM (0.72) — 7 evidence record(s) across 6 source(s) support the diagnosis; missing telemetry (change_history_or_git_commits, configurations) limits certainty; multiple competing hypotheses remain plausible.\n- **Supporting Evidence IDs:** EV-002, EV-005, EV-006\n\n### Causal Chain\n1. Pipeline execution failed due to runtime failure, resource exhaustion, or unhandled task error\n2. Component 'parcel_etl_pipeline' logged error: [ERROR] Airflow DAG failed: task extract_manifest failed with exit code 137 (OOMKilled) after retry exhausted\n3. Failure propagated downstream from 'parcel_etl_pipeline' to: parcel_warehouse, parcel_tracking_dashboard\n4. Observed symptom on 'parcel_tracking_dashboard': Parcel tracking SLA breached: dashboard has not refreshed for 60 minutes\n\n### Downstream Consequences\n- Component 'parcel_warehouse' is downstream of 'parcel_etl_pipeline' and potentially degraded or stale.\n- Component 'parcel_tracking_dashboard' is downstream of 'parcel_etl_pipeline' and potentially degraded or stale.\n\n### Missing Evidence\n- change_history_or_git_commits\n- configurations\n\n### Uncertainties & Advisories\n- 2 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.\n- Multiple competing hypotheses remain plausible (3 supported): 'Pipeline execution failed due to runtime failure, resource exhaustion, or unhandled task error' and 'Pipeline exceeded compute capacity, memory limit, or concurrency quota'.\n\n## 3. Hypotheses Evaluated\n- **HYP-001 [SUPPORTED]** (0.95): Pipeline execution failed due to runtime failure, resource exhaustion, or unhandled task error — Evidence: EV-002, EV-005, EV-006\n- **HYP-003 [SUPPORTED]** (0.95): Pipeline exceeded compute capacity, memory limit, or concurrency quota — Evidence: EV-002, EV-005, EV-006\n- **HYP-002 [SUPPORTED]** (0.67): Upstream dependency failed or did not deliver data on time, starving the pipeline — Evidence: EV-003\n- **HYP-004 [INCONCLUSIVE]** (0.12): Database connectivity or network failure prevented downstream writes — Evidence: none\n\n## 4. Reconstructed Timeline\n- `2026-12-20T08:04:00Z` — **parcel_etl_pipeline** (metrics): Metric worker_memory_percent=99.4 (exceeds expected_max=85.0) [EV-005]\n- `2026-12-20T08:05:00Z` — **parcel_etl_pipeline** (error_logs): [ERROR] Airflow DAG failed: task extract_manifest failed with exit code 137 (OOMKilled) after retry exhausted [EV-002]\n- `2026-12-20T08:05:00Z` — **parcel_etl_pipeline** (pipeline_execution_history): Pipeline run 'parcel_etl_pipeline' status=FAILED | run_id=run-8821 | exit_code=137 | duration=412.0s | error=Job failed: OOMKilled worker lost [EV-006]\n- `2026-12-20T08:10:00Z` — **parcel_warehouse** (application_logs): [WARN] No new batch partitions received from upstream pipeline [EV-003]\n- `2026-12-20T08:28:00Z` — **parcel_tracking_dashboard** (metrics): Metric table_freshness_minutes=60.0 (exceeds expected_max=15.0) [EV-004]\n\n*Untimestamped evidence preserved without fabricated timestamps:* EV-001, EV-007\n\n## 5. Execution Metadata\n- **Tools Called:** log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader, incident_history_reader\n- **Investigation Iterations:** 1\n- **Execution Time:** 0.0033s\n- **Model / Mode:** `deterministic-engine-v1` (`deterministic_fallback`)\n- **Read-Only Enforced:** Yes\n- **Prompt / Config Version:** `r1-v1.0.0`\n\n> **Round 1 Scope Notice:** This report ends at diagnosis. It does not propose or apply remediation and does not implement an approval workflow.",
   "round2_hooks": {
     "remediation_ready": false,
-    "approval_required": true,
+    "approval_required": false,
     "status": "round_1_diagnosis_only",
-    "note": "Automated remediation and human-approval workflows are deferred to Round 2."
+    "note": "Round 1 ends at diagnosis; remediation and approval workflows are not implemented here."
   }
 }

@@ -79,6 +79,30 @@ class EvidenceCollector:
 
         collected_new: list[EvidenceRecord] = []
 
+        # The incoming alert is the observed signal and must be cited separately from telemetry.
+        alert = bundle.primary_alert()
+        masked_alert = secret_masker.mask_text(alert.message)
+        sanitized_alert = input_sanitizer.sanitize(masked_alert.masked_text)
+        alert_flags = ["input_signal"]
+        if sanitized_alert.prompt_injection_detected:
+            alert_flags.append("prompt_injection_detected")
+            result.prompt_injections_flagged += 1
+        if masked_alert.masked_types:
+            alert_flags.append("sensitive_data_masked")
+            result.secrets_masked_count += max(1, masked_alert.redaction_count)
+        alert_fp = self._fingerprint("alert_signal", alert.component or "unknown", alert.timestamp, sanitized_alert.sanitized_text)
+        if alert_fp not in seen_hashes:
+            collected_new.append(EvidenceRecord(
+                evidence_id=f"EV-{next_idx:03d}", source="alert_signal",
+                component=alert.component or "unknown", timestamp=alert.timestamp,
+                description=sanitized_alert.sanitized_text, content=sanitized_alert.sanitized_text,
+                relevance=1.0, data_origin="incident_bundle", tool_name="alert_ingestion",
+                masked_fields=masked_alert.masked_types, flags=alert_flags,
+                metadata={"alert_type": alert.type, "severity": alert.severity},
+            ))
+            seen_hashes.add(alert_fp)
+            next_idx += 1
+
         for tool in self.tools:
             if not (set(tool.supported_sources) & target_sources):
                 continue
@@ -123,7 +147,10 @@ class EvidenceCollector:
                 if norm_ts is None:
                     flags.append("missing_timestamp")
 
-                metadata = dict(raw.metadata)
+                metadata, metadata_masked = self._mask_metadata(raw.metadata)
+                if metadata_masked:
+                    flags.append("sensitive_data_masked")
+                    result.secrets_masked_count += metadata_masked
                 if injection_indicators:
                     metadata["injection_indicators"] = injection_indicators
 
@@ -167,6 +194,29 @@ class EvidenceCollector:
         norm_content = " ".join(content.lower().split())
         raw_key = f"{source}|{component.lower()}|{timestamp or 'NONE'}|{norm_content}"
         return hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def _mask_metadata(value: object) -> tuple[object, int]:
+        """Recursively mask string values in adapter metadata before persistence."""
+        if isinstance(value, str):
+            masked = secret_masker.mask_text(value)
+            return masked.masked_text, masked.redaction_count
+        if isinstance(value, dict):
+            cleaned: dict[object, object] = {}
+            total = 0
+            for key, item in value.items():
+                cleaned[key], count = EvidenceCollector._mask_metadata(item)
+                total += count
+            return cleaned, total
+        if isinstance(value, list):
+            cleaned_items = []
+            total = 0
+            for item in value:
+                cleaned, count = EvidenceCollector._mask_metadata(item)
+                cleaned_items.append(cleaned)
+                total += count
+            return cleaned_items, total
+        return value, 0
 
 
 evidence_collector = EvidenceCollector()

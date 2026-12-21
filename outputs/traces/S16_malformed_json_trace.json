@@ -1,0 +1,32 @@
+[
+  {
+    "stage": "input_validation",
+    "action": "rejected_invalid_incident_bundle",
+    "errors": [
+      {
+        "field": "incident_id",
+        "message": "String should have at least 1 character"
+      },
+      {
+        "field": "alert.severity",
+        "message": "Value error, Invalid alert severity 'extreme_invalid_level'. Allowed: ['critical', 'high', 'info', 'low', 'medium', 'warning']"
+      },
+      {
+        "field": "alert.component",
+        "message": "String should have at least 1 character"
+      },
+      {
+        "field": "alert.message",
+        "message": "Field required"
+      },
+      {
+        "field": "platform",
+        "message": "Field required"
+      },
+      {
+        "field": "metrics.0.value",
+        "message": "Input should be a valid number, unable to parse string as a number"
+      }
+    ]
+  }
+]

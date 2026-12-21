@@ -1,0 +1,466 @@
+{
+  "incident_id": "INC-S04",
+  "detection": {
+    "is_incident": true,
+    "classification_status": "confirmed",
+    "failure_class": "app_or_framework_defect",
+    "failure_class_display_name": "Framework or Application-Code Defect",
+    "failure_class_score": 0.55,
+    "candidate_failure_classes": [
+      {
+        "failure_class": "app_or_framework_defect",
+        "display_name": "Framework or Application-Code Defect",
+        "raw_score": 2.2,
+        "matched_signals": [
+          "alert_type:service_error"
+        ],
+        "normalized_score": 1.0
+      }
+    ],
+    "severity": "medium",
+    "severity_score": 41.0,
+    "severity_breakdown": {
+      "environment": {
+        "value": "production",
+        "points": 20.0
+      },
+      "alert_severity": {
+        "points": 18.0
+      },
+      "affected_components": {
+        "count": 1,
+        "points": 3.0
+      },
+      "downstream_nodes": {
+        "count": 0,
+        "points": 0.0
+      }
+    },
+    "first_affected_component": "sortation_service",
+    "business_impact": "Production component 'sortation_service' degraded: Sortation service reporting intermittent fatal errors",
+    "detection_reasoning": "Confirmed by 1 failure evidence record(s) across error_logs.",
+    "supporting_evidence_ids": [
+      "EV-002"
+    ],
+    "alert_groups": [
+      {
+        "group_id": "GRP-001",
+        "primary_component": "sortation_service",
+        "alert_count": 1,
+        "alert_types": [
+          "service_error"
+        ],
+        "alert_messages": [
+          "Sortation service reporting intermittent fatal errors"
+        ],
+        "correlation_reason": "Single incoming alert",
+        "is_primary_incident_group": true
+      }
+    ],
+    "multiple_unrelated_alerts_detected": false
+  },
+  "investigation": {
+    "hypotheses": [
+      {
+        "hypothesis_id": "HYP-001",
+        "description": "A recent application code commit introduced a runtime defect/exception in the failing component",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.1,
+        "reasoning": "Available records from application_logs, error_logs, git_commits did not show signals supporting this hypothesis.",
+        "source_playbook": "app_or_framework_defect"
+      },
+      {
+        "hypothesis_id": "HYP-002",
+        "description": "Framework or dependency version upgrade caused incompatible runtime behavior",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.1,
+        "reasoning": "Available records from configuration, error_logs, git_commits did not show signals supporting this hypothesis.",
+        "source_playbook": "app_or_framework_defect"
+      },
+      {
+        "hypothesis_id": "HYP-003",
+        "description": "Application code failed to handle an unexpected input payload or boundary condition",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.1,
+        "reasoning": "Available records from error_logs, source_data did not show signals supporting this hypothesis.",
+        "source_playbook": "app_or_framework_defect"
+      },
+      {
+        "hypothesis_id": "HYP-004",
+        "description": "Database connectivity or network failure prevented downstream writes",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.1,
+        "reasoning": "Available records from error_logs, metrics did not show signals supporting this hypothesis.",
+        "source_playbook": "baseline_check"
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-20T09:40:00Z",
+        "event": "[ERROR] Fatal error: failed to write sortation batch records",
+        "component": "sortation_service",
+        "source": "error_logs",
+        "evidence_ids": [
+          "EV-002"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T09:41:00Z",
+        "event": "Pipeline run 'sortation_service' status=SUCCESS | duration=25.0s",
+        "component": "sortation_service",
+        "source": "pipeline_execution_history",
+        "evidence_ids": [
+          "EV-004"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T09:42:00Z",
+        "event": "Metric service_error_rate=0.0 (within expected threshold)",
+        "component": "sortation_service",
+        "source": "metrics",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      }
+    ],
+    "untimestamped_evidence_ids": [
+      "EV-001"
+    ],
+    "affected_components": [
+      "sortation_service"
+    ],
+    "evidence": [
+      {
+        "evidence_id": "EV-001",
+        "source": "alert_signal",
+        "component": "sortation_service",
+        "timestamp": null,
+        "description": "Sortation service reporting intermittent fatal errors",
+        "content": "Sortation service reporting intermittent fatal errors",
+        "relevance": 1.0,
+        "data_origin": "incident_bundle",
+        "tool_name": "alert_ingestion",
+        "masked_fields": [],
+        "flags": [
+          "input_signal"
+        ],
+        "metadata": {
+          "alert_type": "service_error",
+          "severity": "high"
+        }
+      },
+      {
+        "evidence_id": "EV-002",
+        "source": "error_logs",
+        "component": "sortation_service",
+        "timestamp": "2026-12-20T09:40:00Z",
+        "description": "[ERROR] Fatal error: failed to write sortation batch records",
+        "content": "Fatal error: failed to write sortation batch records",
+        "relevance": 0.9,
+        "data_origin": "incident_bundle",
+        "tool_name": "log_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "level": "ERROR",
+          "has_stack_trace": false
+        }
+      },
+      {
+        "evidence_id": "EV-003",
+        "source": "metrics",
+        "component": "sortation_service",
+        "timestamp": "2026-12-20T09:42:00Z",
+        "description": "Metric service_error_rate=0.0 (within expected threshold)",
+        "content": "Metric service_error_rate=0.0 (within expected threshold)",
+        "relevance": 0.45,
+        "data_origin": "incident_bundle",
+        "tool_name": "metrics_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "metric_name": "service_error_rate",
+          "value": 0.0,
+          "expected_max": 1.0,
+          "expected_min": null,
+          "breached": false,
+          "breach_ratio": 1.0
+        }
+      },
+      {
+        "evidence_id": "EV-004",
+        "source": "pipeline_execution_history",
+        "component": "sortation_service",
+        "timestamp": "2026-12-20T09:41:00Z",
+        "description": "Pipeline run 'sortation_service' status=SUCCESS | duration=25.0s",
+        "content": "Pipeline run 'sortation_service' status=SUCCESS | duration=25.0s",
+        "relevance": 0.55,
+        "data_origin": "incident_bundle",
+        "tool_name": "pipeline_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "status": "SUCCESS",
+          "failed": false,
+          "exit_code": null,
+          "run_id": null
+        }
+      }
+    ],
+    "dependency_analysis": {
+      "upstream_dependencies": {
+        "sortation_service": []
+      },
+      "downstream_dependencies": {
+        "sortation_service": []
+      },
+      "affected_components": [
+        "sortation_service"
+      ],
+      "first_affected_component": "sortation_service",
+      "propagation_order": [
+        "sortation_service"
+      ],
+      "cycles_detected": [],
+      "has_cycle": false,
+      "isolated_components": [
+        "sortation_service"
+      ]
+    },
+    "contradictions": [
+      {
+        "contradiction_id": "CON-001",
+        "component": "sortation_service",
+        "description": "Component 'sortation_service' has error log failures contradicting pipeline execution history reporting SUCCESS.",
+        "evidence_ids": [
+          "EV-002",
+          "EV-004"
+        ],
+        "severity": "high"
+      },
+      {
+        "contradiction_id": "CON-002",
+        "component": "sortation_service",
+        "description": "Component 'sortation_service' reports error logs while key health metrics remain within expected normal thresholds.",
+        "evidence_ids": [
+          "EV-002",
+          "EV-003"
+        ],
+        "severity": "medium"
+      }
+    ],
+    "duplicate_evidence_skipped": 3,
+    "prompt_injections_flagged": 0,
+    "secrets_masked_count": 0,
+    "playbook_used": "app_or_framework_defect",
+    "missing_sources": [],
+    "trace": [
+      {
+        "iteration": 1,
+        "stage": "evidence_collection",
+        "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader (4 total records, 0 newly added)",
+        "tool_name": "log_reader,metrics_reader,pipeline_reader,config_reader,git_reader,metadata_reader",
+        "reason": "Initial investigation using playbook 'app_or_framework_defect' (7 sources)",
+        "new_evidence_count": 4,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003",
+          "EV-004"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "dependency_tracing",
+        "action": "Traced graph: first_affected=sortation_service, affected=1",
+        "tool_name": "dependency_tracer",
+        "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "timeline_reconstruction",
+        "action": "Built timeline with 3 timestamped event(s); preserved 1 untimestamped record(s)",
+        "tool_name": "timeline_builder",
+        "reason": "Establish causal ordering without fabricating missing timestamps",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "hypothesis_evaluation",
+        "action": "Evaluated 4 hypotheses: 0 supported, 4 inconclusive, 0 unverified, 0 rejected; 2 contradiction(s)",
+        "tool_name": "hypothesis_engine",
+        "reason": "Evaluate playbook 'app_or_framework_defect' hypotheses and cross-source contradictions",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": true,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "evidence_collection",
+        "action": "Queried read-only adapters: config_reader, git_reader, metadata_reader, incident_history_reader (4 total records, 0 newly added)",
+        "tool_name": "config_reader,git_reader,metadata_reader,incident_history_reader",
+        "reason": "Confidence is 0.10 (low); expanding investigation to additional sources: git_commits, configuration, change_history, source_data, pipeline_metadata, past_incidents",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "dependency_tracing",
+        "action": "Traced graph: first_affected=sortation_service, affected=1",
+        "tool_name": "dependency_tracer",
+        "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "timeline_reconstruction",
+        "action": "Built timeline with 3 timestamped event(s); preserved 1 untimestamped record(s)",
+        "tool_name": "timeline_builder",
+        "reason": "Establish causal ordering without fabricating missing timestamps",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "hypothesis_evaluation",
+        "action": "Evaluated 4 hypotheses: 0 supported, 4 inconclusive, 0 unverified, 0 rejected; 2 contradiction(s)",
+        "tool_name": "hypothesis_engine",
+        "reason": "Evaluate playbook 'app_or_framework_defect' hypotheses and cross-source contradictions",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      }
+    ]
+  },
+  "diagnosis": {
+    "symptom": "Sortation service reporting intermittent fatal errors",
+    "immediate_failure": "Component 'sortation_service' logged error: [ERROR] Fatal error: failed to write sortation batch records",
+    "root_cause": "Conflicting telemetry observed for 'sortation_service'; cannot establish a high-confidence root cause until contradictions across evidence sources are resolved.",
+    "downstream_consequences": [],
+    "causal_chain": [
+      "Conflicting telemetry observed for 'sortation_service'; cannot establish a high-confidence root cause until contradictions across evidence sources are resolved.",
+      "Component 'sortation_service' logged error: [ERROR] Fatal error: failed to write sortation batch records",
+      "Observed symptom on 'sortation_service': Sortation service reporting intermittent fatal errors"
+    ],
+    "confidence": {
+      "score": 0.1,
+      "level": "low",
+      "explanation": "No single hypothesis achieved strong multi-source verification; 2 contradiction(s) lowered confidence; missing telemetry (change_history_or_git_commits, configurations) limits certainty.",
+      "factors": {
+        "evidence_count": 4,
+        "source_diversity": 4,
+        "supported_hypotheses": 0,
+        "inconclusive_hypotheses": 4,
+        "contradictions": 2,
+        "missing_evidence_count": 2,
+        "used_fallback_class": false,
+        "penalties": {
+          "contradictions": -0.32,
+          "missing_evidence": -0.12,
+          "no_supported_hypothesis": -0.22
+        }
+      }
+    },
+    "evidence_ids": [
+      "EV-001",
+      "EV-002",
+      "EV-003",
+      "EV-004"
+    ],
+    "claim_evidence": {
+      "symptom": [
+        "EV-001"
+      ],
+      "immediate_failure": [
+        "EV-001",
+        "EV-002",
+        "EV-003",
+        "EV-004"
+      ],
+      "root_cause": [
+        "EV-001",
+        "EV-002",
+        "EV-003",
+        "EV-004"
+      ],
+      "causal_chain": [
+        "EV-001",
+        "EV-002",
+        "EV-003",
+        "EV-004"
+      ]
+    },
+    "missing_evidence": [
+      "change_history_or_git_commits",
+      "configurations"
+    ],
+    "uncertainties": [
+      "Contradiction: Component 'sortation_service' has error log failures contradicting pipeline execution history reporting SUCCESS.",
+      "Contradiction: Component 'sortation_service' reports error logs while key health metrics remain within expected normal thresholds.",
+      "1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.",
+      "No hypothesis reached full multi-source verification; root cause remains tentative."
+    ],
+    "validation_passed": true,
+    "validation_warnings": []
+  },
+  "execution_metadata": {
+    "tools_called": [
+      "log_reader",
+      "metrics_reader",
+      "pipeline_reader",
+      "config_reader",
+      "git_reader",
+      "metadata_reader",
+      "incident_history_reader"
+    ],
+    "investigation_iterations": 2,
+    "execution_time_seconds": 0.0023,
+    "model_name": "deterministic-engine-v1",
+    "llm_mode": "deterministic_fallback",
+    "prompt_version": "r1-v1.0.0",
+    "random_seed": 42,
+    "token_usage": null,
+    "read_only_enforced": true,
+    "data_origins_used": [
+      "incident_bundle"
+    ],
+    "timestamp": "2026-12-21T10:49:16Z"
+  },
+  "human_readable_report": "# Incident Diagnosis Report — INC-S04\n\n## 1. Detection Summary\n- **Status:** Confirmed\n- **Confirmed Incident:** Yes\n- **Failure Class:** Framework or Application-Code Defect (`app_or_framework_defect`)\n- **Severity:** MEDIUM (score: 41.0/100)\n- **First Affected Component:** `sortation_service`\n- **Business Impact:** Production component 'sortation_service' degraded: Sortation service reporting intermittent fatal errors\n- **Reasoning:** Confirmed by 1 failure evidence record(s) across error_logs.\n\n## 2. Root Cause Diagnosis\n- **Observed Symptom:** Sortation service reporting intermittent fatal errors\n- **Immediate Failure:** Component 'sortation_service' logged error: [ERROR] Fatal error: failed to write sortation batch records\n- **Root Cause:** Conflicting telemetry observed for 'sortation_service'; cannot establish a high-confidence root cause until contradictions across evidence sources are resolved.\n- **Confidence:** LOW (0.10) — No single hypothesis achieved strong multi-source verification; 2 contradiction(s) lowered confidence; missing telemetry (change_history_or_git_commits, configurations) limits certainty.\n- **Supporting Evidence IDs:** EV-001, EV-002, EV-003, EV-004\n\n### Causal Chain\n1. Conflicting telemetry observed for 'sortation_service'; cannot establish a high-confidence root cause until contradictions across evidence sources are resolved.\n2. Component 'sortation_service' logged error: [ERROR] Fatal error: failed to write sortation batch records\n3. Observed symptom on 'sortation_service': Sortation service reporting intermittent fatal errors\n\n### Missing Evidence\n- change_history_or_git_commits\n- configurations\n\n### Uncertainties & Advisories\n- Contradiction: Component 'sortation_service' has error log failures contradicting pipeline execution history reporting SUCCESS.\n- Contradiction: Component 'sortation_service' reports error logs while key health metrics remain within expected normal thresholds.\n- 1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.\n- No hypothesis reached full multi-source verification; root cause remains tentative.\n\n## 3. Hypotheses Evaluated\n- **HYP-001 [INCONCLUSIVE]** (0.10): A recent application code commit introduced a runtime defect/exception in the failing component — Evidence: none\n- **HYP-002 [INCONCLUSIVE]** (0.10): Framework or dependency version upgrade caused incompatible runtime behavior — Evidence: none\n- **HYP-003 [INCONCLUSIVE]** (0.10): Application code failed to handle an unexpected input payload or boundary condition — Evidence: none\n- **HYP-004 [INCONCLUSIVE]** (0.10): Database connectivity or network failure prevented downstream writes — Evidence: none\n\n## 4. Reconstructed Timeline\n- `2026-12-20T09:40:00Z` — **sortation_service** (error_logs): [ERROR] Fatal error: failed to write sortation batch records [EV-002]\n- `2026-12-20T09:41:00Z` — **sortation_service** (pipeline_execution_history): Pipeline run 'sortation_service' status=SUCCESS | duration=25.0s [EV-004]\n- `2026-12-20T09:42:00Z` — **sortation_service** (metrics): Metric service_error_rate=0.0 (within expected threshold) [EV-003]\n\n*Untimestamped evidence preserved without fabricated timestamps:* EV-001\n\n## 5. Execution Metadata\n- **Tools Called:** log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader, incident_history_reader\n- **Investigation Iterations:** 2\n- **Execution Time:** 0.0023s\n- **Model / Mode:** `deterministic-engine-v1` (`deterministic_fallback`)\n- **Read-Only Enforced:** Yes\n- **Prompt / Config Version:** `r1-v1.0.0`\n\n> **Round 1 Scope Notice:** This report ends at diagnosis. It does not propose or apply remediation and does not implement an approval workflow.",
+  "round2_hooks": {
+    "remediation_ready": false,
+    "approval_required": false,
+    "status": "round_1_diagnosis_only",
+    "note": "Round 1 ends at diagnosis; remediation and approval workflows are not implemented here."
+  }
+}

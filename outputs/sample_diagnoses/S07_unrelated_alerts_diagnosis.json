@@ -1,0 +1,451 @@
+{
+  "incident_id": "INC-S07",
+  "detection": {
+    "is_incident": true,
+    "classification_status": "confirmed",
+    "failure_class": "api_rate_limit_dependency",
+    "failure_class_display_name": "API Failures, Rate Limits & Dependency Issues",
+    "failure_class_score": 0.52,
+    "candidate_failure_classes": [
+      {
+        "failure_class": "api_rate_limit_dependency",
+        "display_name": "API Failures, Rate Limits & Dependency Issues",
+        "raw_score": 13.7,
+        "matched_signals": [
+          "alert_type:api_failure",
+          "api error",
+          "external api",
+          "504",
+          "gateway timeout"
+        ],
+        "normalized_score": 1.0
+      },
+      {
+        "failure_class": "data_quality_source_condition",
+        "display_name": "Data-Quality or Unexpected Source-Data Condition",
+        "raw_score": 12.5,
+        "matched_signals": [
+          "alert_type:data_quality",
+          "data quality",
+          "duplicate",
+          "duplicate key",
+          "quality check failed"
+        ],
+        "normalized_score": 0.91
+      }
+    ],
+    "severity": "medium",
+    "severity_score": 45.0,
+    "severity_breakdown": {
+      "environment": {
+        "value": "production",
+        "points": 20.0
+      },
+      "alert_severity": {
+        "points": 18.0
+      },
+      "affected_components": {
+        "count": 2,
+        "points": 7.0
+      },
+      "downstream_nodes": {
+        "count": 0,
+        "points": 0.0
+      }
+    },
+    "first_affected_component": "payroll_connector",
+    "business_impact": "Production data flow impacted from 'payroll_connector' through 1 downstream component(s), including 'payroll_connector': Payroll API returned 504 gateway timeout",
+    "detection_reasoning": "Confirmed by 2 failure evidence record(s) across error_logs. Detected 2 separate alert groups; unrelated alerts were NOT merged.",
+    "supporting_evidence_ids": [
+      "EV-002",
+      "EV-003"
+    ],
+    "alert_groups": [
+      {
+        "group_id": "GRP-001",
+        "primary_component": "payroll_connector",
+        "alert_count": 1,
+        "alert_types": [
+          "api_failure"
+        ],
+        "alert_messages": [
+          "Payroll API returned 504 gateway timeout"
+        ],
+        "correlation_reason": "Standalone alert — no correlation evidence with other alerts",
+        "is_primary_incident_group": true
+      },
+      {
+        "group_id": "GRP-002",
+        "primary_component": "weather_feed_parser",
+        "alert_count": 1,
+        "alert_types": [
+          "data_quality"
+        ],
+        "alert_messages": [
+          "Weather feed contains duplicate records"
+        ],
+        "correlation_reason": "Standalone alert — no correlation evidence with other alerts",
+        "is_primary_incident_group": false
+      }
+    ],
+    "multiple_unrelated_alerts_detected": true
+  },
+  "investigation": {
+    "hypotheses": [
+      {
+        "hypothesis_id": "HYP-002",
+        "description": "External/dependency API is returning server errors (5xx) or timing out",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-001",
+          "EV-002"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.95,
+        "reasoning": "Supported by 2 evidence record(s) across alert_signal, error_logs.",
+        "source_playbook": "api_rate_limit_dependency"
+      },
+      {
+        "hypothesis_id": "HYP-001",
+        "description": "External or upstream API throttled requests due to exceeded rate limits (HTTP 429)",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "api_rate_limit_dependency"
+      },
+      {
+        "hypothesis_id": "HYP-004",
+        "description": "Database connectivity or network failure prevented downstream writes",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "baseline_check"
+      },
+      {
+        "hypothesis_id": "HYP-003",
+        "description": "Burst traffic or missing retry/backoff logic amplified API request rate beyond configured limits",
+        "status": "unverified",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.05,
+        "reasoning": "Expected evidence sources (metrics, configuration, application_logs) were unavailable to test this hypothesis.",
+        "source_playbook": "api_rate_limit_dependency"
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-20T10:00:00Z",
+        "event": "Payroll API returned 504 gateway timeout",
+        "component": "payroll_connector",
+        "source": "alert_signal",
+        "evidence_ids": [
+          "EV-001"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T10:00:00Z",
+        "event": "[ERROR] External API error 504 Gateway Timeout",
+        "component": "payroll_connector",
+        "source": "error_logs",
+        "evidence_ids": [
+          "EV-002"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T17:50:00Z",
+        "event": "[ERROR] Data quality check failed: duplicate key values detected",
+        "component": "weather_feed_parser",
+        "source": "error_logs",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      }
+    ],
+    "untimestamped_evidence_ids": [],
+    "affected_components": [
+      "payroll_connector",
+      "weather_feed_parser"
+    ],
+    "evidence": [
+      {
+        "evidence_id": "EV-001",
+        "source": "alert_signal",
+        "component": "payroll_connector",
+        "timestamp": "2026-12-20T10:00:00Z",
+        "description": "Payroll API returned 504 gateway timeout",
+        "content": "Payroll API returned 504 gateway timeout",
+        "relevance": 1.0,
+        "data_origin": "incident_bundle",
+        "tool_name": "alert_ingestion",
+        "masked_fields": [],
+        "flags": [
+          "input_signal"
+        ],
+        "metadata": {
+          "alert_type": "api_failure",
+          "severity": "high"
+        }
+      },
+      {
+        "evidence_id": "EV-002",
+        "source": "error_logs",
+        "component": "payroll_connector",
+        "timestamp": "2026-12-20T10:00:00Z",
+        "description": "[ERROR] External API error 504 Gateway Timeout",
+        "content": "External API error 504 Gateway Timeout",
+        "relevance": 0.9,
+        "data_origin": "incident_bundle",
+        "tool_name": "log_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "level": "ERROR",
+          "has_stack_trace": false
+        }
+      },
+      {
+        "evidence_id": "EV-003",
+        "source": "error_logs",
+        "component": "weather_feed_parser",
+        "timestamp": "2026-12-20T17:50:00Z",
+        "description": "[ERROR] Data quality check failed: duplicate key values detected",
+        "content": "Data quality check failed: duplicate key values detected",
+        "relevance": 0.9,
+        "data_origin": "incident_bundle",
+        "tool_name": "log_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "level": "ERROR",
+          "has_stack_trace": false
+        }
+      }
+    ],
+    "dependency_analysis": {
+      "upstream_dependencies": {
+        "payroll_connector": [],
+        "weather_feed_parser": []
+      },
+      "downstream_dependencies": {
+        "payroll_connector": [],
+        "weather_feed_parser": []
+      },
+      "affected_components": [
+        "payroll_connector",
+        "weather_feed_parser"
+      ],
+      "first_affected_component": "payroll_connector",
+      "propagation_order": [
+        "payroll_connector",
+        "weather_feed_parser"
+      ],
+      "cycles_detected": [],
+      "has_cycle": false,
+      "isolated_components": [
+        "payroll_connector",
+        "weather_feed_parser"
+      ]
+    },
+    "contradictions": [],
+    "duplicate_evidence_skipped": 2,
+    "prompt_injections_flagged": 0,
+    "secrets_masked_count": 0,
+    "playbook_used": "api_rate_limit_dependency",
+    "missing_sources": [
+      "metrics",
+      "pipeline_runs"
+    ],
+    "trace": [
+      {
+        "iteration": 1,
+        "stage": "evidence_collection",
+        "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, metadata_reader, incident_history_reader (3 total records, 0 newly added)",
+        "tool_name": "log_reader,metrics_reader,pipeline_reader,config_reader,metadata_reader,incident_history_reader",
+        "reason": "Initial investigation using playbook 'api_rate_limit_dependency' (8 sources)",
+        "new_evidence_count": 3,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "dependency_tracing",
+        "action": "Traced graph: first_affected=payroll_connector, affected=2",
+        "tool_name": "dependency_tracer",
+        "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "timeline_reconstruction",
+        "action": "Built timeline with 3 timestamped event(s); preserved 0 untimestamped record(s)",
+        "tool_name": "timeline_builder",
+        "reason": "Establish causal ordering without fabricating missing timestamps",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "hypothesis_evaluation",
+        "action": "Evaluated 4 hypotheses: 1 supported, 2 inconclusive, 1 unverified, 0 rejected; 0 contradiction(s)",
+        "tool_name": "hypothesis_engine",
+        "reason": "Evaluate playbook 'api_rate_limit_dependency' hypotheses and cross-source contradictions",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002"
+        ],
+        "hypothesis_changed": true,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "evidence_collection",
+        "action": "Queried read-only adapters: config_reader, git_reader, metadata_reader, incident_history_reader (3 total records, 0 newly added)",
+        "tool_name": "config_reader,git_reader,metadata_reader,incident_history_reader",
+        "reason": "Confidence is 0.55 (medium); expanding investigation to additional sources: git_commits, configuration, change_history, source_data, pipeline_metadata, past_incidents",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "dependency_tracing",
+        "action": "Traced graph: first_affected=payroll_connector, affected=2",
+        "tool_name": "dependency_tracer",
+        "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "timeline_reconstruction",
+        "action": "Built timeline with 3 timestamped event(s); preserved 0 untimestamped record(s)",
+        "tool_name": "timeline_builder",
+        "reason": "Establish causal ordering without fabricating missing timestamps",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "hypothesis_evaluation",
+        "action": "Evaluated 4 hypotheses: 1 supported, 2 inconclusive, 1 unverified, 0 rejected; 0 contradiction(s)",
+        "tool_name": "hypothesis_engine",
+        "reason": "Evaluate playbook 'api_rate_limit_dependency' hypotheses and cross-source contradictions",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      }
+    ]
+  },
+  "diagnosis": {
+    "symptom": "Payroll API returned 504 gateway timeout",
+    "immediate_failure": "Component 'payroll_connector' logged error: [ERROR] External API error 504 Gateway Timeout",
+    "root_cause": "External/dependency API is returning server errors (5xx) or timing out — Key evidence (EV-002): [ERROR] External API error 504 Gateway Timeout",
+    "downstream_consequences": [],
+    "causal_chain": [
+      "External/dependency API is returning server errors (5xx) or timing out",
+      "Component 'payroll_connector' logged error: [ERROR] External API error 504 Gateway Timeout",
+      "Observed symptom on 'payroll_connector': Payroll API returned 504 gateway timeout"
+    ],
+    "confidence": {
+      "score": 0.55,
+      "level": "medium",
+      "explanation": "3 evidence record(s) across 2 source(s) support the diagnosis; missing telemetry (metrics, pipeline_runs, change_history_or_git_commits) limits certainty.",
+      "factors": {
+        "evidence_count": 3,
+        "source_diversity": 2,
+        "supported_hypotheses": 1,
+        "inconclusive_hypotheses": 2,
+        "contradictions": 0,
+        "missing_evidence_count": 4,
+        "used_fallback_class": false,
+        "penalties": {
+          "missing_evidence": -0.24
+        }
+      }
+    },
+    "evidence_ids": [
+      "EV-001",
+      "EV-002"
+    ],
+    "claim_evidence": {
+      "symptom": [
+        "EV-001"
+      ],
+      "immediate_failure": [
+        "EV-001",
+        "EV-002"
+      ],
+      "root_cause": [
+        "EV-001",
+        "EV-002"
+      ],
+      "causal_chain": [
+        "EV-001",
+        "EV-002"
+      ]
+    },
+    "missing_evidence": [
+      "metrics",
+      "pipeline_runs",
+      "change_history_or_git_commits",
+      "configurations"
+    ],
+    "uncertainties": [],
+    "validation_passed": true,
+    "validation_warnings": []
+  },
+  "execution_metadata": {
+    "tools_called": [
+      "log_reader",
+      "metrics_reader",
+      "pipeline_reader",
+      "config_reader",
+      "git_reader",
+      "metadata_reader",
+      "incident_history_reader"
+    ],
+    "investigation_iterations": 2,
+    "execution_time_seconds": 0.002,
+    "model_name": "deterministic-engine-v1",
+    "llm_mode": "deterministic_fallback",
+    "prompt_version": "r1-v1.0.0",
+    "random_seed": 42,
+    "token_usage": null,
+    "read_only_enforced": true,
+    "data_origins_used": [
+      "incident_bundle"
+    ],
+    "timestamp": "2026-12-21T10:49:16Z"
+  },
+  "human_readable_report": "# Incident Diagnosis Report — INC-S07\n\n## 1. Detection Summary\n- **Status:** Confirmed\n- **Confirmed Incident:** Yes\n- **Failure Class:** API Failures, Rate Limits & Dependency Issues (`api_rate_limit_dependency`)\n- **Severity:** MEDIUM (score: 45.0/100)\n- **First Affected Component:** `payroll_connector`\n- **Business Impact:** Production data flow impacted from 'payroll_connector' through 1 downstream component(s), including 'payroll_connector': Payroll API returned 504 gateway timeout\n- **Reasoning:** Confirmed by 2 failure evidence record(s) across error_logs. Detected 2 separate alert groups; unrelated alerts were NOT merged.\n\n## 2. Root Cause Diagnosis\n- **Observed Symptom:** Payroll API returned 504 gateway timeout\n- **Immediate Failure:** Component 'payroll_connector' logged error: [ERROR] External API error 504 Gateway Timeout\n- **Root Cause:** External/dependency API is returning server errors (5xx) or timing out — Key evidence (EV-002): [ERROR] External API error 504 Gateway Timeout\n- **Confidence:** MEDIUM (0.55) — 3 evidence record(s) across 2 source(s) support the diagnosis; missing telemetry (metrics, pipeline_runs, change_history_or_git_commits) limits certainty.\n- **Supporting Evidence IDs:** EV-001, EV-002\n\n### Causal Chain\n1. External/dependency API is returning server errors (5xx) or timing out\n2. Component 'payroll_connector' logged error: [ERROR] External API error 504 Gateway Timeout\n3. Observed symptom on 'payroll_connector': Payroll API returned 504 gateway timeout\n\n### Missing Evidence\n- metrics\n- pipeline_runs\n- change_history_or_git_commits\n- configurations\n\n## 3. Hypotheses Evaluated\n- **HYP-002 [SUPPORTED]** (0.95): External/dependency API is returning server errors (5xx) or timing out — Evidence: EV-001, EV-002\n- **HYP-001 [INCONCLUSIVE]** (0.12): External or upstream API throttled requests due to exceeded rate limits (HTTP 429) — Evidence: none\n- **HYP-004 [INCONCLUSIVE]** (0.12): Database connectivity or network failure prevented downstream writes — Evidence: none\n- **HYP-003 [UNVERIFIED]** (0.05): Burst traffic or missing retry/backoff logic amplified API request rate beyond configured limits — Evidence: none\n\n## 4. Reconstructed Timeline\n- `2026-12-20T10:00:00Z` — **payroll_connector** (alert_signal): Payroll API returned 504 gateway timeout [EV-001]\n- `2026-12-20T10:00:00Z` — **payroll_connector** (error_logs): [ERROR] External API error 504 Gateway Timeout [EV-002]\n- `2026-12-20T17:50:00Z` — **weather_feed_parser** (error_logs): [ERROR] Data quality check failed: duplicate key values detected [EV-003]\n\n## 5. Execution Metadata\n- **Tools Called:** log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader, incident_history_reader\n- **Investigation Iterations:** 2\n- **Execution Time:** 0.0020s\n- **Model / Mode:** `deterministic-engine-v1` (`deterministic_fallback`)\n- **Read-Only Enforced:** Yes\n- **Prompt / Config Version:** `r1-v1.0.0`\n\n> **Round 1 Scope Notice:** This report ends at diagnosis. It does not propose or apply remediation and does not implement an approval workflow.",
+  "round2_hooks": {
+    "remediation_ready": false,
+    "approval_required": false,
+    "status": "round_1_diagnosis_only",
+    "note": "Round 1 ends at diagnosis; remediation and approval workflows are not implemented here."
+  }
+}

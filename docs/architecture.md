@@ -50,6 +50,6 @@ flowchart TD
 - `evidence_records`: Normalized masked evidence rows linked via foreign key to `incidents`.
 - `investigation_traces`: Audit trail of every iteration, tool call, loop decision, and hypothesis change.
 
-## Round 2 Extensibility
+## Later-Stage Extensibility
 
-Round 1 deliberately ends at **validated root cause diagnosis**. Every `DiagnosisOutput` and database row includes `round2_hooks` (`remediation_ready`, `approval_required`, `status: "round_1_diagnosis_only"`). Round 2 remediation planning, human approval gates, and controlled execution agents can plug directly after `IncidentOrchestrator.run()` without rewriting Round 1 detection, investigation, or diagnosis logic.
+Round 1 ends at **validated root cause diagnosis**. `round2_hooks` is status metadata only; it does not implement remediation planning, a human approval gate, or execution. Those workflows can be added after `IncidentOrchestrator.run()` without rewriting Round 1 detection, investigation, or diagnosis logic.

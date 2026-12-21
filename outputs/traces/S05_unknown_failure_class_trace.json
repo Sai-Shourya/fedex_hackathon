@@ -1,0 +1,103 @@
+[
+  {
+    "iteration": 1,
+    "stage": "evidence_collection",
+    "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader, incident_history_reader (2 total records, 0 newly added)",
+    "tool_name": "log_reader,metrics_reader,pipeline_reader,config_reader,git_reader,metadata_reader,incident_history_reader",
+    "reason": "Initial investigation using playbook 'unknown_fallback' (11 sources)",
+    "new_evidence_count": 2,
+    "evidence_ids": [
+      "EV-001",
+      "EV-002"
+    ],
+    "hypothesis_changed": false,
+    "timestamp": "2026-12-21T10:49:16Z"
+  },
+  {
+    "iteration": 1,
+    "stage": "dependency_tracing",
+    "action": "Traced graph: first_affected=conveyor_rfid_bridge, affected=1",
+    "tool_name": "dependency_tracer",
+    "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+    "new_evidence_count": 0,
+    "evidence_ids": [],
+    "hypothesis_changed": false,
+    "timestamp": "2026-12-21T10:49:16Z"
+  },
+  {
+    "iteration": 1,
+    "stage": "timeline_reconstruction",
+    "action": "Built timeline with 1 timestamped event(s); preserved 1 untimestamped record(s)",
+    "tool_name": "timeline_builder",
+    "reason": "Establish causal ordering without fabricating missing timestamps",
+    "new_evidence_count": 0,
+    "evidence_ids": [
+      "EV-001"
+    ],
+    "hypothesis_changed": false,
+    "timestamp": "2026-12-21T10:49:16Z"
+  },
+  {
+    "iteration": 1,
+    "stage": "hypothesis_evaluation",
+    "action": "Evaluated 4 hypotheses: 1 supported, 1 inconclusive, 1 unverified, 1 rejected; 0 contradiction(s)",
+    "tool_name": "hypothesis_engine",
+    "reason": "Evaluate playbook 'unknown_fallback' hypotheses and cross-source contradictions",
+    "new_evidence_count": 0,
+    "evidence_ids": [
+      "EV-001",
+      "EV-002"
+    ],
+    "hypothesis_changed": true,
+    "timestamp": "2026-12-21T10:49:16Z"
+  },
+  {
+    "iteration": 2,
+    "stage": "evidence_collection",
+    "action": "Queried read-only adapters: config_reader, git_reader, metadata_reader, incident_history_reader (2 total records, 0 newly added)",
+    "tool_name": "config_reader,git_reader,metadata_reader,incident_history_reader",
+    "reason": "Confidence is 0.31 (low); expanding investigation to additional sources: git_commits, configuration, change_history, source_data, pipeline_metadata, past_incidents",
+    "new_evidence_count": 0,
+    "evidence_ids": [],
+    "hypothesis_changed": false,
+    "timestamp": "2026-12-21T10:49:16Z"
+  },
+  {
+    "iteration": 2,
+    "stage": "dependency_tracing",
+    "action": "Traced graph: first_affected=conveyor_rfid_bridge, affected=1",
+    "tool_name": "dependency_tracer",
+    "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+    "new_evidence_count": 0,
+    "evidence_ids": [],
+    "hypothesis_changed": false,
+    "timestamp": "2026-12-21T10:49:16Z"
+  },
+  {
+    "iteration": 2,
+    "stage": "timeline_reconstruction",
+    "action": "Built timeline with 1 timestamped event(s); preserved 1 untimestamped record(s)",
+    "tool_name": "timeline_builder",
+    "reason": "Establish causal ordering without fabricating missing timestamps",
+    "new_evidence_count": 0,
+    "evidence_ids": [
+      "EV-001"
+    ],
+    "hypothesis_changed": false,
+    "timestamp": "2026-12-21T10:49:16Z"
+  },
+  {
+    "iteration": 2,
+    "stage": "hypothesis_evaluation",
+    "action": "Evaluated 4 hypotheses: 1 supported, 1 inconclusive, 1 unverified, 1 rejected; 0 contradiction(s)",
+    "tool_name": "hypothesis_engine",
+    "reason": "Evaluate playbook 'unknown_fallback' hypotheses and cross-source contradictions",
+    "new_evidence_count": 0,
+    "evidence_ids": [
+      "EV-001",
+      "EV-002"
+    ],
+    "hypothesis_changed": false,
+    "timestamp": "2026-12-21T10:49:16Z"
+  }
+]

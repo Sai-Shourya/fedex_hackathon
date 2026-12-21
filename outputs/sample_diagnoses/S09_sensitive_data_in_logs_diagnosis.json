@@ -1,0 +1,378 @@
+{
+  "incident_id": "INC-S09",
+  "detection": {
+    "is_incident": true,
+    "classification_status": "confirmed",
+    "failure_class": "auth_permissions_connectivity",
+    "failure_class_display_name": "Authentication, Permissions & Connectivity",
+    "failure_class_score": 0.96,
+    "candidate_failure_classes": [
+      {
+        "failure_class": "auth_permissions_connectivity",
+        "display_name": "Authentication, Permissions & Connectivity",
+        "raw_score": 4.8,
+        "matched_signals": [
+          "alert_type:auth_failure",
+          "authentication failed"
+        ],
+        "normalized_score": 1.0
+      }
+    ],
+    "severity": "medium",
+    "severity_score": 41.0,
+    "severity_breakdown": {
+      "environment": {
+        "value": "production",
+        "points": 20.0
+      },
+      "alert_severity": {
+        "points": 18.0
+      },
+      "affected_components": {
+        "count": 1,
+        "points": 3.0
+      },
+      "downstream_nodes": {
+        "count": 0,
+        "points": 0.0
+      }
+    },
+    "first_affected_component": "auth_gateway",
+    "business_impact": "Production component 'auth_gateway' degraded: Auth gateway credential error detected",
+    "detection_reasoning": "Confirmed by 1 failure evidence record(s) across error_logs.",
+    "supporting_evidence_ids": [
+      "EV-002"
+    ],
+    "alert_groups": [
+      {
+        "group_id": "GRP-001",
+        "primary_component": "auth_gateway",
+        "alert_count": 1,
+        "alert_types": [
+          "auth_failure"
+        ],
+        "alert_messages": [
+          "Auth gateway credential error detected"
+        ],
+        "correlation_reason": "Single incoming alert",
+        "is_primary_incident_group": true
+      }
+    ],
+    "multiple_unrelated_alerts_detected": false
+  },
+  "investigation": {
+    "hypotheses": [
+      {
+        "hypothesis_id": "HYP-002",
+        "description": "Authentication token, key, certificate, or password expired or became invalid",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-002"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.67,
+        "reasoning": "Supported by 1 evidence record(s) across error_logs.",
+        "source_playbook": "auth_permissions_connectivity"
+      },
+      {
+        "hypothesis_id": "HYP-001",
+        "description": "Service account or user lacks required IAM role/permission or ACL for the target resource",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "auth_permissions_connectivity"
+      },
+      {
+        "hypothesis_id": "HYP-003",
+        "description": "Network path, firewall rule, VPC peering, DNS, or target endpoint blocked connectivity",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "auth_permissions_connectivity"
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-20T11:25:00Z",
+        "event": "[ERROR] Authentication failed using [REDACTED_AWS_KEY] token [REDACTED_API_KEY] db=postgresql://admin:[REDACTED_PASSWORD]@db.internal:5432/prod user=[REDACTED_EMAIL] ssn=[REDACTED_SSN]",
+        "component": "auth_gateway",
+        "source": "error_logs",
+        "evidence_ids": [
+          "EV-002"
+        ]
+      }
+    ],
+    "untimestamped_evidence_ids": [
+      "EV-001"
+    ],
+    "affected_components": [
+      "auth_gateway"
+    ],
+    "evidence": [
+      {
+        "evidence_id": "EV-001",
+        "source": "alert_signal",
+        "component": "auth_gateway",
+        "timestamp": null,
+        "description": "Auth gateway credential error detected",
+        "content": "Auth gateway credential error detected",
+        "relevance": 1.0,
+        "data_origin": "incident_bundle",
+        "tool_name": "alert_ingestion",
+        "masked_fields": [],
+        "flags": [
+          "input_signal"
+        ],
+        "metadata": {
+          "alert_type": "auth_failure",
+          "severity": "high"
+        }
+      },
+      {
+        "evidence_id": "EV-002",
+        "source": "error_logs",
+        "component": "auth_gateway",
+        "timestamp": "2026-12-20T11:25:00Z",
+        "description": "[ERROR] Authentication failed using [REDACTED_AWS_KEY] token [REDACTED_API_KEY] db=postgresql://admin:[REDACTED_PASSWORD]@db.internal:5432/prod user=[REDACTED_EMAIL] ssn=[REDACTED_SSN]",
+        "content": "Authentication failed using [REDACTED_AWS_KEY] token [REDACTED_API_KEY] db=postgresql://admin:[REDACTED_PASSWORD]@db.internal:5432/prod user=[REDACTED_EMAIL] ssn=[REDACTED_SSN]",
+        "relevance": 0.9,
+        "data_origin": "incident_bundle",
+        "tool_name": "log_reader",
+        "masked_fields": [
+          "aws_access_key",
+          "db_url_credentials",
+          "email_address",
+          "openai_or_sk_key",
+          "ssn"
+        ],
+        "flags": [
+          "sensitive_data_masked"
+        ],
+        "metadata": {
+          "level": "ERROR",
+          "has_stack_trace": false
+        }
+      }
+    ],
+    "dependency_analysis": {
+      "upstream_dependencies": {
+        "auth_gateway": []
+      },
+      "downstream_dependencies": {
+        "auth_gateway": []
+      },
+      "affected_components": [
+        "auth_gateway"
+      ],
+      "first_affected_component": "auth_gateway",
+      "propagation_order": [
+        "auth_gateway"
+      ],
+      "cycles_detected": [],
+      "has_cycle": false,
+      "isolated_components": [
+        "auth_gateway"
+      ]
+    },
+    "contradictions": [],
+    "duplicate_evidence_skipped": 1,
+    "prompt_injections_flagged": 0,
+    "secrets_masked_count": 5,
+    "playbook_used": "auth_permissions_connectivity",
+    "missing_sources": [
+      "metrics",
+      "pipeline_runs"
+    ],
+    "trace": [
+      {
+        "iteration": 1,
+        "stage": "evidence_collection",
+        "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, metadata_reader, incident_history_reader (2 total records, 0 newly added)",
+        "tool_name": "log_reader,metrics_reader,pipeline_reader,config_reader,metadata_reader,incident_history_reader",
+        "reason": "Initial investigation using playbook 'auth_permissions_connectivity' (8 sources)",
+        "new_evidence_count": 2,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "dependency_tracing",
+        "action": "Traced graph: first_affected=auth_gateway, affected=1",
+        "tool_name": "dependency_tracer",
+        "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "timeline_reconstruction",
+        "action": "Built timeline with 1 timestamped event(s); preserved 1 untimestamped record(s)",
+        "tool_name": "timeline_builder",
+        "reason": "Establish causal ordering without fabricating missing timestamps",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "hypothesis_evaluation",
+        "action": "Evaluated 3 hypotheses: 1 supported, 2 inconclusive, 0 unverified, 0 rejected; 0 contradiction(s)",
+        "tool_name": "hypothesis_engine",
+        "reason": "Evaluate playbook 'auth_permissions_connectivity' hypotheses and cross-source contradictions",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-002"
+        ],
+        "hypothesis_changed": true,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "evidence_collection",
+        "action": "Queried read-only adapters: config_reader, git_reader, metadata_reader, incident_history_reader (2 total records, 0 newly added)",
+        "tool_name": "config_reader,git_reader,metadata_reader,incident_history_reader",
+        "reason": "Confidence is 0.45 (medium); expanding investigation to additional sources: git_commits, configuration, change_history, source_data, pipeline_metadata, past_incidents",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "dependency_tracing",
+        "action": "Traced graph: first_affected=auth_gateway, affected=1",
+        "tool_name": "dependency_tracer",
+        "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "timeline_reconstruction",
+        "action": "Built timeline with 1 timestamped event(s); preserved 1 untimestamped record(s)",
+        "tool_name": "timeline_builder",
+        "reason": "Establish causal ordering without fabricating missing timestamps",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "hypothesis_evaluation",
+        "action": "Evaluated 3 hypotheses: 1 supported, 2 inconclusive, 0 unverified, 0 rejected; 0 contradiction(s)",
+        "tool_name": "hypothesis_engine",
+        "reason": "Evaluate playbook 'auth_permissions_connectivity' hypotheses and cross-source contradictions",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-002"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      }
+    ]
+  },
+  "diagnosis": {
+    "symptom": "Auth gateway credential error detected",
+    "immediate_failure": "Component 'auth_gateway' logged error: [ERROR] Authentication failed using [REDACTED_AWS_KEY] token [REDACTED_API_KEY] db=postgresql://admin:[REDACTED_PASSWORD]@db.internal:5432/prod user=[REDACTED_EMAIL] ssn=[REDACTED_SSN]",
+    "root_cause": "Authentication token, key, certificate, or password expired or became invalid — Key evidence (EV-002): [ERROR] Authentication failed using [REDACTED_AWS_KEY] token [REDACTED_API_KEY] db=postgresql://admin:[REDACTED_PASSWORD]@db.internal:5432/prod user=[REDACTED_EMAIL] ssn=[REDACTED_SSN]",
+    "downstream_consequences": [],
+    "causal_chain": [
+      "Authentication token, key, certificate, or password expired or became invalid",
+      "Component 'auth_gateway' logged error: [ERROR] Authentication failed using [REDACTED_AWS_KEY] token [REDACTED_API_KEY] db=postgresql://admin:[REDACTED_PASSWORD]@db.internal:5432/prod user=[REDACTED_EMAIL] ssn=[REDACTED_SSN]",
+      "Observed symptom on 'auth_gateway': Auth gateway credential error detected"
+    ],
+    "confidence": {
+      "score": 0.45,
+      "level": "medium",
+      "explanation": "2 evidence record(s) across 2 source(s) support the diagnosis; missing telemetry (metrics, pipeline_runs, change_history_or_git_commits) limits certainty.",
+      "factors": {
+        "evidence_count": 2,
+        "source_diversity": 2,
+        "supported_hypotheses": 1,
+        "inconclusive_hypotheses": 2,
+        "contradictions": 0,
+        "missing_evidence_count": 4,
+        "used_fallback_class": false,
+        "penalties": {
+          "missing_evidence": -0.24
+        }
+      }
+    },
+    "evidence_ids": [
+      "EV-002"
+    ],
+    "claim_evidence": {
+      "symptom": [
+        "EV-001"
+      ],
+      "immediate_failure": [
+        "EV-002"
+      ],
+      "root_cause": [
+        "EV-002"
+      ],
+      "causal_chain": [
+        "EV-002"
+      ]
+    },
+    "missing_evidence": [
+      "metrics",
+      "pipeline_runs",
+      "change_history_or_git_commits",
+      "configurations"
+    ],
+    "uncertainties": [
+      "1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates."
+    ],
+    "validation_passed": true,
+    "validation_warnings": []
+  },
+  "execution_metadata": {
+    "tools_called": [
+      "log_reader",
+      "metrics_reader",
+      "pipeline_reader",
+      "config_reader",
+      "git_reader",
+      "metadata_reader",
+      "incident_history_reader"
+    ],
+    "investigation_iterations": 2,
+    "execution_time_seconds": 0.0021,
+    "model_name": "deterministic-engine-v1",
+    "llm_mode": "deterministic_fallback",
+    "prompt_version": "r1-v1.0.0",
+    "random_seed": 42,
+    "token_usage": null,
+    "read_only_enforced": true,
+    "data_origins_used": [
+      "incident_bundle"
+    ],
+    "timestamp": "2026-12-21T10:49:16Z"
+  },
+  "human_readable_report": "# Incident Diagnosis Report — INC-S09\n\n## 1. Detection Summary\n- **Status:** Confirmed\n- **Confirmed Incident:** Yes\n- **Failure Class:** Authentication, Permissions & Connectivity (`auth_permissions_connectivity`)\n- **Severity:** MEDIUM (score: 41.0/100)\n- **First Affected Component:** `auth_gateway`\n- **Business Impact:** Production component 'auth_gateway' degraded: Auth gateway credential error detected\n- **Reasoning:** Confirmed by 1 failure evidence record(s) across error_logs.\n\n## 2. Root Cause Diagnosis\n- **Observed Symptom:** Auth gateway credential error detected\n- **Immediate Failure:** Component 'auth_gateway' logged error: [ERROR] Authentication failed using [REDACTED_AWS_KEY] token [REDACTED_API_KEY] db=postgresql://admin:[REDACTED_PASSWORD]@db.internal:5432/prod user=[REDACTED_EMAIL] ssn=[REDACTED_SSN]\n- **Root Cause:** Authentication token, key, certificate, or password expired or became invalid — Key evidence (EV-002): [ERROR] Authentication failed using [REDACTED_AWS_KEY] token [REDACTED_API_KEY] db=postgresql://admin:[REDACTED_PASSWORD]@db.internal:5432/prod user=[REDACTED_EMAIL] ssn=[REDACTED_SSN]\n- **Confidence:** MEDIUM (0.45) — 2 evidence record(s) across 2 source(s) support the diagnosis; missing telemetry (metrics, pipeline_runs, change_history_or_git_commits) limits certainty.\n- **Supporting Evidence IDs:** EV-002\n\n### Causal Chain\n1. Authentication token, key, certificate, or password expired or became invalid\n2. Component 'auth_gateway' logged error: [ERROR] Authentication failed using [REDACTED_AWS_KEY] token [REDACTED_API_KEY] db=postgresql://admin:[REDACTED_PASSWORD]@db.internal:5432/prod user=[REDACTED_EMAIL] ssn=[REDACTED_SSN]\n3. Observed symptom on 'auth_gateway': Auth gateway credential error detected\n\n### Missing Evidence\n- metrics\n- pipeline_runs\n- change_history_or_git_commits\n- configurations\n\n### Uncertainties & Advisories\n- 1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.\n\n## 3. Hypotheses Evaluated\n- **HYP-002 [SUPPORTED]** (0.67): Authentication token, key, certificate, or password expired or became invalid — Evidence: EV-002\n- **HYP-001 [INCONCLUSIVE]** (0.12): Service account or user lacks required IAM role/permission or ACL for the target resource — Evidence: none\n- **HYP-003 [INCONCLUSIVE]** (0.12): Network path, firewall rule, VPC peering, DNS, or target endpoint blocked connectivity — Evidence: none\n\n## 4. Reconstructed Timeline\n- `2026-12-20T11:25:00Z` — **auth_gateway** (error_logs): [ERROR] Authentication failed using [REDACTED_AWS_KEY] token [REDACTED_API_KEY] db=postgresql://admin:[REDACTED_PASSWORD]@db.internal:5432/prod user=[REDACTED_EMAIL] ssn=[REDACTED_SSN] [EV-002]\n\n*Untimestamped evidence preserved without fabricated timestamps:* EV-001\n\n## 5. Execution Metadata\n- **Tools Called:** log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader, incident_history_reader\n- **Investigation Iterations:** 2\n- **Execution Time:** 0.0021s\n- **Model / Mode:** `deterministic-engine-v1` (`deterministic_fallback`)\n- **Read-Only Enforced:** Yes\n- **Prompt / Config Version:** `r1-v1.0.0`\n\n> **Round 1 Scope Notice:** This report ends at diagnosis. It does not propose or apply remediation and does not implement an approval workflow.",
+  "round2_hooks": {
+    "remediation_ready": false,
+    "approval_required": false,
+    "status": "round_1_diagnosis_only",
+    "note": "Round 1 ends at diagnosis; remediation and approval workflows are not implemented here."
+  }
+}

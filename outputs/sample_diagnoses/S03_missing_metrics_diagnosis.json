@@ -1,0 +1,413 @@
+{
+  "incident_id": "INC-S03",
+  "detection": {
+    "is_incident": true,
+    "classification_status": "confirmed",
+    "failure_class": "schema_or_data_contract",
+    "failure_class_display_name": "Schema or Data-Contract Change",
+    "failure_class_score": 0.96,
+    "candidate_failure_classes": [
+      {
+        "failure_class": "schema_or_data_contract",
+        "display_name": "Schema or Data-Contract Change",
+        "raw_score": 10.0,
+        "matched_signals": [
+          "alert_type:schema_mismatch",
+          "schema validation",
+          "schema mismatch",
+          "schema updated",
+          "missing field"
+        ],
+        "normalized_score": 1.0
+      }
+    ],
+    "severity": "medium",
+    "severity_score": 41.0,
+    "severity_breakdown": {
+      "environment": {
+        "value": "production",
+        "points": 20.0
+      },
+      "alert_severity": {
+        "points": 18.0
+      },
+      "affected_components": {
+        "count": 1,
+        "points": 3.0
+      },
+      "downstream_nodes": {
+        "count": 0,
+        "points": 0.0
+      }
+    },
+    "first_affected_component": "invoice_ingest",
+    "business_impact": "Production component 'invoice_ingest' degraded: Invoice ingestion stopped due to schema mismatch",
+    "detection_reasoning": "Confirmed by 1 failure evidence record(s) across error_logs.",
+    "supporting_evidence_ids": [
+      "EV-002"
+    ],
+    "alert_groups": [
+      {
+        "group_id": "GRP-001",
+        "primary_component": "invoice_ingest",
+        "alert_count": 1,
+        "alert_types": [
+          "schema_mismatch"
+        ],
+        "alert_messages": [
+          "Invoice ingestion stopped due to schema mismatch"
+        ],
+        "correlation_reason": "Single incoming alert",
+        "is_primary_incident_group": true
+      }
+    ],
+    "multiple_unrelated_alerts_detected": false
+  },
+  "investigation": {
+    "hypotheses": [
+      {
+        "hypothesis_id": "HYP-001",
+        "description": "Source schema or data contract changed and no longer matches consumer expectations",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.95,
+        "reasoning": "Supported by 3 evidence record(s) across alert_signal, change_history, error_logs.",
+        "source_playbook": "schema_or_data_contract"
+      },
+      {
+        "hypothesis_id": "HYP-002",
+        "description": "Consumer validation logic or schema registry configuration became stale or misconfigured",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "schema_or_data_contract"
+      },
+      {
+        "hypothesis_id": "HYP-003",
+        "description": "Database connectivity or write failure prevented target table updates",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "schema_or_data_contract"
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-20T09:18:00Z",
+        "event": "Source schema updated removing currency_code",
+        "component": "invoice_source",
+        "source": "change_history",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T09:22:00Z",
+        "event": "[ERROR] Schema validation failed: missing field currency_code",
+        "component": "invoice_ingest",
+        "source": "error_logs",
+        "evidence_ids": [
+          "EV-002"
+        ]
+      }
+    ],
+    "untimestamped_evidence_ids": [
+      "EV-001"
+    ],
+    "affected_components": [
+      "invoice_ingest"
+    ],
+    "evidence": [
+      {
+        "evidence_id": "EV-001",
+        "source": "alert_signal",
+        "component": "invoice_ingest",
+        "timestamp": null,
+        "description": "Invoice ingestion stopped due to schema mismatch",
+        "content": "Invoice ingestion stopped due to schema mismatch",
+        "relevance": 1.0,
+        "data_origin": "incident_bundle",
+        "tool_name": "alert_ingestion",
+        "masked_fields": [],
+        "flags": [
+          "input_signal"
+        ],
+        "metadata": {
+          "alert_type": "schema_mismatch",
+          "severity": "high"
+        }
+      },
+      {
+        "evidence_id": "EV-002",
+        "source": "error_logs",
+        "component": "invoice_ingest",
+        "timestamp": "2026-12-20T09:22:00Z",
+        "description": "[ERROR] Schema validation failed: missing field currency_code",
+        "content": "Schema validation failed: missing field currency_code",
+        "relevance": 0.9,
+        "data_origin": "incident_bundle",
+        "tool_name": "log_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "level": "ERROR",
+          "has_stack_trace": false
+        }
+      },
+      {
+        "evidence_id": "EV-003",
+        "source": "change_history",
+        "component": "invoice_source",
+        "timestamp": "2026-12-20T09:18:00Z",
+        "description": "Source schema updated removing currency_code",
+        "content": "Source schema updated removing currency_code",
+        "relevance": 0.82,
+        "data_origin": "incident_bundle",
+        "tool_name": "config_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "change_type": null,
+          "author": null
+        }
+      }
+    ],
+    "dependency_analysis": {
+      "upstream_dependencies": {
+        "invoice_ingest": []
+      },
+      "downstream_dependencies": {
+        "invoice_ingest": []
+      },
+      "affected_components": [
+        "invoice_ingest"
+      ],
+      "first_affected_component": "invoice_ingest",
+      "propagation_order": [
+        "invoice_ingest"
+      ],
+      "cycles_detected": [],
+      "has_cycle": false,
+      "isolated_components": [
+        "invoice_ingest"
+      ]
+    },
+    "contradictions": [],
+    "duplicate_evidence_skipped": 2,
+    "prompt_injections_flagged": 0,
+    "secrets_masked_count": 0,
+    "playbook_used": "schema_or_data_contract",
+    "missing_sources": [
+      "metrics",
+      "pipeline_runs"
+    ],
+    "trace": [
+      {
+        "iteration": 1,
+        "stage": "evidence_collection",
+        "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader (3 total records, 0 newly added)",
+        "tool_name": "log_reader,metrics_reader,pipeline_reader,config_reader,git_reader,metadata_reader",
+        "reason": "Initial investigation using playbook 'schema_or_data_contract' (9 sources)",
+        "new_evidence_count": 3,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "dependency_tracing",
+        "action": "Traced graph: first_affected=invoice_ingest, affected=1",
+        "tool_name": "dependency_tracer",
+        "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "timeline_reconstruction",
+        "action": "Built timeline with 2 timestamped event(s); preserved 1 untimestamped record(s)",
+        "tool_name": "timeline_builder",
+        "reason": "Establish causal ordering without fabricating missing timestamps",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "hypothesis_evaluation",
+        "action": "Evaluated 3 hypotheses: 1 supported, 2 inconclusive, 0 unverified, 0 rejected; 0 contradiction(s)",
+        "tool_name": "hypothesis_engine",
+        "reason": "Evaluate playbook 'schema_or_data_contract' hypotheses and cross-source contradictions",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003"
+        ],
+        "hypothesis_changed": true,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "evidence_collection",
+        "action": "Queried read-only adapters: config_reader, git_reader, metadata_reader, incident_history_reader (3 total records, 0 newly added)",
+        "tool_name": "config_reader,git_reader,metadata_reader,incident_history_reader",
+        "reason": "Confidence is 0.67 (medium); expanding investigation to additional sources: git_commits, configuration, source_data, pipeline_metadata, past_incidents",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "dependency_tracing",
+        "action": "Traced graph: first_affected=invoice_ingest, affected=1",
+        "tool_name": "dependency_tracer",
+        "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "timeline_reconstruction",
+        "action": "Built timeline with 2 timestamped event(s); preserved 1 untimestamped record(s)",
+        "tool_name": "timeline_builder",
+        "reason": "Establish causal ordering without fabricating missing timestamps",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "hypothesis_evaluation",
+        "action": "Evaluated 3 hypotheses: 1 supported, 2 inconclusive, 0 unverified, 0 rejected; 0 contradiction(s)",
+        "tool_name": "hypothesis_engine",
+        "reason": "Evaluate playbook 'schema_or_data_contract' hypotheses and cross-source contradictions",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      }
+    ]
+  },
+  "diagnosis": {
+    "symptom": "Invoice ingestion stopped due to schema mismatch",
+    "immediate_failure": "Component 'invoice_ingest' logged error: [ERROR] Schema validation failed: missing field currency_code",
+    "root_cause": "Source schema or data contract changed and no longer matches consumer expectations — Key evidence (EV-003): Source schema updated removing currency_code",
+    "downstream_consequences": [],
+    "causal_chain": [
+      "Source schema updated removing currency_code [EV-003]",
+      "Component 'invoice_ingest' logged error: [ERROR] Schema validation failed: missing field currency_code",
+      "Observed symptom on 'invoice_ingest': Invoice ingestion stopped due to schema mismatch"
+    ],
+    "confidence": {
+      "score": 0.67,
+      "level": "medium",
+      "explanation": "3 evidence record(s) across 3 source(s) support the diagnosis; missing telemetry (metrics, pipeline_runs, configurations) limits certainty.",
+      "factors": {
+        "evidence_count": 3,
+        "source_diversity": 3,
+        "supported_hypotheses": 1,
+        "inconclusive_hypotheses": 2,
+        "contradictions": 0,
+        "missing_evidence_count": 3,
+        "used_fallback_class": false,
+        "penalties": {
+          "missing_evidence": -0.18
+        }
+      }
+    },
+    "evidence_ids": [
+      "EV-001",
+      "EV-002",
+      "EV-003"
+    ],
+    "claim_evidence": {
+      "symptom": [
+        "EV-001"
+      ],
+      "immediate_failure": [
+        "EV-001",
+        "EV-002",
+        "EV-003"
+      ],
+      "root_cause": [
+        "EV-001",
+        "EV-002",
+        "EV-003"
+      ],
+      "causal_chain": [
+        "EV-001",
+        "EV-002",
+        "EV-003"
+      ]
+    },
+    "missing_evidence": [
+      "metrics",
+      "pipeline_runs",
+      "configurations"
+    ],
+    "uncertainties": [
+      "1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates."
+    ],
+    "validation_passed": true,
+    "validation_warnings": []
+  },
+  "execution_metadata": {
+    "tools_called": [
+      "log_reader",
+      "metrics_reader",
+      "pipeline_reader",
+      "config_reader",
+      "git_reader",
+      "metadata_reader",
+      "incident_history_reader"
+    ],
+    "investigation_iterations": 2,
+    "execution_time_seconds": 0.0017,
+    "model_name": "deterministic-engine-v1",
+    "llm_mode": "deterministic_fallback",
+    "prompt_version": "r1-v1.0.0",
+    "random_seed": 42,
+    "token_usage": null,
+    "read_only_enforced": true,
+    "data_origins_used": [
+      "incident_bundle"
+    ],
+    "timestamp": "2026-12-21T10:49:16Z"
+  },
+  "human_readable_report": "# Incident Diagnosis Report — INC-S03\n\n## 1. Detection Summary\n- **Status:** Confirmed\n- **Confirmed Incident:** Yes\n- **Failure Class:** Schema or Data-Contract Change (`schema_or_data_contract`)\n- **Severity:** MEDIUM (score: 41.0/100)\n- **First Affected Component:** `invoice_ingest`\n- **Business Impact:** Production component 'invoice_ingest' degraded: Invoice ingestion stopped due to schema mismatch\n- **Reasoning:** Confirmed by 1 failure evidence record(s) across error_logs.\n\n## 2. Root Cause Diagnosis\n- **Observed Symptom:** Invoice ingestion stopped due to schema mismatch\n- **Immediate Failure:** Component 'invoice_ingest' logged error: [ERROR] Schema validation failed: missing field currency_code\n- **Root Cause:** Source schema or data contract changed and no longer matches consumer expectations — Key evidence (EV-003): Source schema updated removing currency_code\n- **Confidence:** MEDIUM (0.67) — 3 evidence record(s) across 3 source(s) support the diagnosis; missing telemetry (metrics, pipeline_runs, configurations) limits certainty.\n- **Supporting Evidence IDs:** EV-001, EV-002, EV-003\n\n### Causal Chain\n1. Source schema updated removing currency_code [EV-003]\n2. Component 'invoice_ingest' logged error: [ERROR] Schema validation failed: missing field currency_code\n3. Observed symptom on 'invoice_ingest': Invoice ingestion stopped due to schema mismatch\n\n### Missing Evidence\n- metrics\n- pipeline_runs\n- configurations\n\n### Uncertainties & Advisories\n- 1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.\n\n## 3. Hypotheses Evaluated\n- **HYP-001 [SUPPORTED]** (0.95): Source schema or data contract changed and no longer matches consumer expectations — Evidence: EV-001, EV-002, EV-003\n- **HYP-002 [INCONCLUSIVE]** (0.12): Consumer validation logic or schema registry configuration became stale or misconfigured — Evidence: none\n- **HYP-003 [INCONCLUSIVE]** (0.12): Database connectivity or write failure prevented target table updates — Evidence: none\n\n## 4. Reconstructed Timeline\n- `2026-12-20T09:18:00Z` — **invoice_source** (change_history): Source schema updated removing currency_code [EV-003]\n- `2026-12-20T09:22:00Z` — **invoice_ingest** (error_logs): [ERROR] Schema validation failed: missing field currency_code [EV-002]\n\n*Untimestamped evidence preserved without fabricated timestamps:* EV-001\n\n## 5. Execution Metadata\n- **Tools Called:** log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader, incident_history_reader\n- **Investigation Iterations:** 2\n- **Execution Time:** 0.0017s\n- **Model / Mode:** `deterministic-engine-v1` (`deterministic_fallback`)\n- **Read-Only Enforced:** Yes\n- **Prompt / Config Version:** `r1-v1.0.0`\n\n> **Round 1 Scope Notice:** This report ends at diagnosis. It does not propose or apply remediation and does not implement an approval workflow.",
+  "round2_hooks": {
+    "remediation_ready": false,
+    "approval_required": false,
+    "status": "round_1_diagnosis_only",
+    "note": "Round 1 ends at diagnosis; remediation and approval workflows are not implemented here."
+  }
+}

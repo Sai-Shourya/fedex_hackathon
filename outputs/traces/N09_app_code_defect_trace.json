@@ -2,18 +2,19 @@
   {
     "iteration": 1,
     "stage": "evidence_collection",
-    "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader (4 total records, 0 newly added)",
+    "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader (5 total records, 0 newly added)",
     "tool_name": "log_reader,metrics_reader,pipeline_reader,config_reader,git_reader,metadata_reader",
     "reason": "Initial investigation using playbook 'app_or_framework_defect' (7 sources)",
-    "new_evidence_count": 4,
+    "new_evidence_count": 5,
     "evidence_ids": [
       "EV-001",
       "EV-002",
       "EV-003",
-      "EV-004"
+      "EV-004",
+      "EV-005"
     ],
     "hypothesis_changed": false,
-    "timestamp": "2026-12-20T17:55:56Z"
+    "timestamp": "2026-12-21T10:49:16Z"
   },
   {
     "iteration": 1,
@@ -24,20 +25,21 @@
     "new_evidence_count": 0,
     "evidence_ids": [],
     "hypothesis_changed": false,
-    "timestamp": "2026-12-20T17:55:56Z"
+    "timestamp": "2026-12-21T10:49:16Z"
   },
   {
     "iteration": 1,
     "stage": "timeline_reconstruction",
-    "action": "Built timeline with 3 timestamped event(s); preserved 1 untimestamped record(s)",
+    "action": "Built timeline with 3 timestamped event(s); preserved 2 untimestamped record(s)",
     "tool_name": "timeline_builder",
     "reason": "Establish causal ordering without fabricating missing timestamps",
     "new_evidence_count": 0,
     "evidence_ids": [
-      "EV-004"
+      "EV-001",
+      "EV-005"
     ],
     "hypothesis_changed": false,
-    "timestamp": "2026-12-20T17:55:56Z"
+    "timestamp": "2026-12-21T10:49:16Z"
   },
   {
     "iteration": 1,
@@ -48,11 +50,12 @@
     "new_evidence_count": 0,
     "evidence_ids": [
       "EV-001",
-      "EV-003",
-      "EV-001",
-      "EV-003"
+      "EV-002",
+      "EV-004",
+      "EV-002",
+      "EV-004"
     ],
     "hypothesis_changed": true,
-    "timestamp": "2026-12-20T17:55:56Z"
+    "timestamp": "2026-12-21T10:49:16Z"
   }
 ]

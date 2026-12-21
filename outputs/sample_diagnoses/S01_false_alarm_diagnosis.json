@@ -1,0 +1,387 @@
+{
+  "incident_id": "INC-S01",
+  "detection": {
+    "is_incident": false,
+    "classification_status": "false_alarm",
+    "failure_class": "unknown_fallback",
+    "failure_class_display_name": "None / Unclassified",
+    "failure_class_score": 0.09,
+    "candidate_failure_classes": [
+      {
+        "failure_class": "data_pipeline_failure",
+        "display_name": "Data Pipeline Failure",
+        "raw_score": 0.7,
+        "matched_signals": [
+          "alert_type:data_freshness"
+        ],
+        "normalized_score": 0.7
+      },
+      {
+        "failure_class": "schema_or_data_contract",
+        "display_name": "Schema or Data-Contract Change",
+        "raw_score": 0.7,
+        "matched_signals": [
+          "alert_type:data_freshness"
+        ],
+        "normalized_score": 0.7
+      }
+    ],
+    "severity": "low",
+    "severity_score": 5.0,
+    "severity_breakdown": {
+      "status_override": "false_alarm -> low"
+    },
+    "first_affected_component": "fleet_summary",
+    "business_impact": "No confirmed business impact; operational telemetry appears healthy.",
+    "detection_reasoning": "Alert reported on 'fleet_summary', but 3 retrieved telemetry record(s) show healthy status with zero failure indicators.",
+    "supporting_evidence_ids": [
+      "EV-002",
+      "EV-003",
+      "EV-004"
+    ],
+    "alert_groups": [
+      {
+        "group_id": "GRP-001",
+        "primary_component": "fleet_summary",
+        "alert_count": 1,
+        "alert_types": [
+          "data_freshness"
+        ],
+        "alert_messages": [
+          "Transient freshness warning triggered"
+        ],
+        "correlation_reason": "Single incoming alert",
+        "is_primary_incident_group": true
+      }
+    ],
+    "multiple_unrelated_alerts_detected": false
+  },
+  "investigation": {
+    "hypotheses": [
+      {
+        "hypothesis_id": "HYP-001",
+        "description": "Internal fault or anomalous runtime condition occurred within the first affected component",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-002"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.67,
+        "reasoning": "Supported by 1 evidence record(s) across application_logs.",
+        "source_playbook": "unknown_fallback"
+      },
+      {
+        "hypothesis_id": "HYP-004",
+        "description": "Database connectivity or network failure prevented downstream writes",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.1,
+        "reasoning": "Available records from error_logs, metrics did not show signals supporting this hypothesis.",
+        "source_playbook": "baseline_check"
+      },
+      {
+        "hypothesis_id": "HYP-002",
+        "description": "An external dependency, undocumented change, or environmental shift triggered the anomaly",
+        "status": "unverified",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.05,
+        "reasoning": "Expected evidence sources (change_history, configuration, git_commits) were unavailable to test this hypothesis.",
+        "source_playbook": "unknown_fallback"
+      },
+      {
+        "hypothesis_id": "HYP-003",
+        "description": "Available telemetry is insufficient to classify or isolate a definitive failure mechanism",
+        "status": "rejected",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.1,
+        "reasoning": "Sufficient runtime telemetry records were retrieved for evaluation.",
+        "source_playbook": "unknown_fallback"
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-20T08:58:00Z",
+        "event": "[INFO] Refresh completed successfully; system healthy with no error",
+        "component": "fleet_summary",
+        "source": "application_logs",
+        "evidence_ids": [
+          "EV-002"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T08:58:00Z",
+        "event": "Pipeline run 'fleet_summary' status=SUCCESS | run_id=flt-101 | duration=38.0s",
+        "component": "fleet_summary",
+        "source": "pipeline_execution_history",
+        "evidence_ids": [
+          "EV-004"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T08:59:00Z",
+        "event": "Metric table_freshness_minutes=4.0 (within expected threshold)",
+        "component": "fleet_summary",
+        "source": "metrics",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      }
+    ],
+    "untimestamped_evidence_ids": [
+      "EV-001"
+    ],
+    "affected_components": [
+      "fleet_summary"
+    ],
+    "evidence": [
+      {
+        "evidence_id": "EV-001",
+        "source": "alert_signal",
+        "component": "fleet_summary",
+        "timestamp": null,
+        "description": "Transient freshness warning triggered",
+        "content": "Transient freshness warning triggered",
+        "relevance": 1.0,
+        "data_origin": "incident_bundle",
+        "tool_name": "alert_ingestion",
+        "masked_fields": [],
+        "flags": [
+          "input_signal"
+        ],
+        "metadata": {
+          "alert_type": "data_freshness",
+          "severity": "medium"
+        }
+      },
+      {
+        "evidence_id": "EV-002",
+        "source": "application_logs",
+        "component": "fleet_summary",
+        "timestamp": "2026-12-20T08:58:00Z",
+        "description": "[INFO] Refresh completed successfully; system healthy with no error",
+        "content": "Refresh completed successfully; system healthy with no error",
+        "relevance": 0.5,
+        "data_origin": "incident_bundle",
+        "tool_name": "log_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "level": "INFO",
+          "has_stack_trace": false
+        }
+      },
+      {
+        "evidence_id": "EV-003",
+        "source": "metrics",
+        "component": "fleet_summary",
+        "timestamp": "2026-12-20T08:59:00Z",
+        "description": "Metric table_freshness_minutes=4.0 (within expected threshold)",
+        "content": "Metric table_freshness_minutes=4.0 (within expected threshold)",
+        "relevance": 0.45,
+        "data_origin": "incident_bundle",
+        "tool_name": "metrics_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "metric_name": "table_freshness_minutes",
+          "value": 4.0,
+          "expected_max": 15.0,
+          "expected_min": null,
+          "breached": false,
+          "breach_ratio": 1.0
+        }
+      },
+      {
+        "evidence_id": "EV-004",
+        "source": "pipeline_execution_history",
+        "component": "fleet_summary",
+        "timestamp": "2026-12-20T08:58:00Z",
+        "description": "Pipeline run 'fleet_summary' status=SUCCESS | run_id=flt-101 | duration=38.0s",
+        "content": "Pipeline run 'fleet_summary' status=SUCCESS | run_id=flt-101 | duration=38.0s",
+        "relevance": 0.55,
+        "data_origin": "incident_bundle",
+        "tool_name": "pipeline_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "status": "SUCCESS",
+          "failed": false,
+          "exit_code": null,
+          "run_id": "flt-101"
+        }
+      }
+    ],
+    "dependency_analysis": {
+      "upstream_dependencies": {
+        "fleet_summary": []
+      },
+      "downstream_dependencies": {
+        "fleet_summary": []
+      },
+      "affected_components": [
+        "fleet_summary"
+      ],
+      "first_affected_component": "fleet_summary",
+      "propagation_order": [
+        "fleet_summary"
+      ],
+      "cycles_detected": [],
+      "has_cycle": false,
+      "isolated_components": [
+        "fleet_summary"
+      ]
+    },
+    "contradictions": [],
+    "duplicate_evidence_skipped": 3,
+    "prompt_injections_flagged": 0,
+    "secrets_masked_count": 0,
+    "playbook_used": "unknown_fallback",
+    "missing_sources": [],
+    "trace": [
+      {
+        "iteration": 1,
+        "stage": "evidence_collection",
+        "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader, incident_history_reader (4 total records, 0 newly added)",
+        "tool_name": "log_reader,metrics_reader,pipeline_reader,config_reader,git_reader,metadata_reader,incident_history_reader",
+        "reason": "Initial investigation using playbook 'unknown_fallback' (11 sources)",
+        "new_evidence_count": 4,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003",
+          "EV-004"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "dependency_tracing",
+        "action": "Traced graph: first_affected=fleet_summary, affected=1",
+        "tool_name": "dependency_tracer",
+        "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "timeline_reconstruction",
+        "action": "Built timeline with 3 timestamped event(s); preserved 1 untimestamped record(s)",
+        "tool_name": "timeline_builder",
+        "reason": "Establish causal ordering without fabricating missing timestamps",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "hypothesis_evaluation",
+        "action": "Evaluated 4 hypotheses: 1 supported, 1 inconclusive, 1 unverified, 1 rejected; 0 contradiction(s)",
+        "tool_name": "hypothesis_engine",
+        "reason": "Evaluate playbook 'unknown_fallback' hypotheses and cross-source contradictions",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-002"
+        ],
+        "hypothesis_changed": true,
+        "timestamp": "2026-12-21T10:49:16Z"
+      }
+    ]
+  },
+  "diagnosis": {
+    "symptom": "Transient freshness warning triggered",
+    "immediate_failure": "No active failure confirmed in retrieved telemetry",
+    "root_cause": "Alert appears to be a false alarm; observed logs, runs, or metrics indicate healthy operation.",
+    "downstream_consequences": [],
+    "causal_chain": [
+      "Alert 'data_freshness' fired for 'fleet_summary'",
+      "Retrieved telemetry showed healthy status with no failure corroboration",
+      "Incident classified as false alarm pending any new error signals"
+    ],
+    "confidence": {
+      "score": 0.72,
+      "level": "medium",
+      "explanation": "Available operational evidence shows no confirmed failure, indicating a probable false alarm.",
+      "factors": {
+        "mode": "false_alarm_assessment",
+        "contradictions": 0
+      }
+    },
+    "evidence_ids": [
+      "EV-001",
+      "EV-002",
+      "EV-003",
+      "EV-004"
+    ],
+    "claim_evidence": {
+      "symptom": [
+        "EV-001"
+      ],
+      "immediate_failure": [
+        "EV-001",
+        "EV-002",
+        "EV-003",
+        "EV-004"
+      ],
+      "root_cause": [
+        "EV-001",
+        "EV-002",
+        "EV-003",
+        "EV-004"
+      ],
+      "causal_chain": [
+        "EV-001",
+        "EV-002",
+        "EV-003",
+        "EV-004"
+      ]
+    },
+    "missing_evidence": [
+      "change_history_or_git_commits",
+      "configurations"
+    ],
+    "uncertainties": [
+      "1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates."
+    ],
+    "validation_passed": true,
+    "validation_warnings": []
+  },
+  "execution_metadata": {
+    "tools_called": [
+      "log_reader",
+      "metrics_reader",
+      "pipeline_reader",
+      "config_reader",
+      "git_reader",
+      "metadata_reader",
+      "incident_history_reader"
+    ],
+    "investigation_iterations": 1,
+    "execution_time_seconds": 0.0015,
+    "model_name": "deterministic-engine-v1",
+    "llm_mode": "deterministic_fallback",
+    "prompt_version": "r1-v1.0.0",
+    "random_seed": 42,
+    "token_usage": null,
+    "read_only_enforced": true,
+    "data_origins_used": [
+      "incident_bundle"
+    ],
+    "timestamp": "2026-12-21T10:49:16Z"
+  },
+  "human_readable_report": "# Incident Diagnosis Report — INC-S01\n\n## 1. Detection Summary\n- **Status:** False Alarm\n- **Confirmed Incident:** No\n- **Failure Class:** None / Unclassified (`unknown_fallback`)\n- **Severity:** LOW (score: 5.0/100)\n- **First Affected Component:** `fleet_summary`\n- **Business Impact:** No confirmed business impact; operational telemetry appears healthy.\n- **Reasoning:** Alert reported on 'fleet_summary', but 3 retrieved telemetry record(s) show healthy status with zero failure indicators.\n\n## 2. Root Cause Diagnosis\n- **Observed Symptom:** Transient freshness warning triggered\n- **Immediate Failure:** No active failure confirmed in retrieved telemetry\n- **Root Cause:** Alert appears to be a false alarm; observed logs, runs, or metrics indicate healthy operation.\n- **Confidence:** MEDIUM (0.72) — Available operational evidence shows no confirmed failure, indicating a probable false alarm.\n- **Supporting Evidence IDs:** EV-001, EV-002, EV-003, EV-004\n\n### Causal Chain\n1. Alert 'data_freshness' fired for 'fleet_summary'\n2. Retrieved telemetry showed healthy status with no failure corroboration\n3. Incident classified as false alarm pending any new error signals\n\n### Missing Evidence\n- change_history_or_git_commits\n- configurations\n\n### Uncertainties & Advisories\n- 1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.\n\n## 3. Hypotheses Evaluated\n- **HYP-001 [SUPPORTED]** (0.67): Internal fault or anomalous runtime condition occurred within the first affected component — Evidence: EV-002\n- **HYP-004 [INCONCLUSIVE]** (0.10): Database connectivity or network failure prevented downstream writes — Evidence: none\n- **HYP-002 [UNVERIFIED]** (0.05): An external dependency, undocumented change, or environmental shift triggered the anomaly — Evidence: none\n- **HYP-003 [REJECTED]** (0.10): Available telemetry is insufficient to classify or isolate a definitive failure mechanism — Evidence: none\n\n## 4. Reconstructed Timeline\n- `2026-12-20T08:58:00Z` — **fleet_summary** (application_logs): [INFO] Refresh completed successfully; system healthy with no error [EV-002]\n- `2026-12-20T08:58:00Z` — **fleet_summary** (pipeline_execution_history): Pipeline run 'fleet_summary' status=SUCCESS | run_id=flt-101 | duration=38.0s [EV-004]\n- `2026-12-20T08:59:00Z` — **fleet_summary** (metrics): Metric table_freshness_minutes=4.0 (within expected threshold) [EV-003]\n\n*Untimestamped evidence preserved without fabricated timestamps:* EV-001\n\n## 5. Execution Metadata\n- **Tools Called:** log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader, incident_history_reader\n- **Investigation Iterations:** 1\n- **Execution Time:** 0.0015s\n- **Model / Mode:** `deterministic-engine-v1` (`deterministic_fallback`)\n- **Read-Only Enforced:** Yes\n- **Prompt / Config Version:** `r1-v1.0.0`\n\n> **Round 1 Scope Notice:** This report ends at diagnosis. It does not propose or apply remediation and does not implement an approval workflow.",
+  "round2_hooks": {
+    "remediation_ready": false,
+    "approval_required": false,
+    "status": "round_1_diagnosis_only",
+    "note": "Round 1 ends at diagnosis; remediation and approval workflows are not implemented here."
+  }
+}

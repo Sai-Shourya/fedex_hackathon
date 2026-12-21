@@ -40,6 +40,7 @@ class HypothesisEngine:
         #    (prevents blindly blaming recent deployments without causal evidence - S10!)
         has_deploy_or_commit = any(
             ev.source in {"change_history", "git_commits"}
+            and "prompt_injection_detected" not in ev.flags
             and any(k in ev.content.lower() for k in ("deploy", "release", "rollout", "commit", "merge"))
             for ev in evidence
         )
@@ -99,12 +100,9 @@ class HypothesisEngine:
         contra_ids: list[str] = []
 
         for ev in evidence:
-            haystack = f"{ev.description} {ev.content}".lower()
-            # Ignore prompt-injection directives when scoring evidence
             if "prompt_injection_detected" in ev.flags:
-                if any(s in ev.description.lower() for s in signals if len(s) > 4):
-                    pass  # still match legitimate technical error tokens if present
-                # Keep checking carefully; do not let injection override status
+                continue
+            haystack = f"{ev.description} {ev.content}".lower()
 
             if not signals:
                 # Fallback insufficient-telemetry hypothesis
@@ -309,6 +307,8 @@ class HypothesisEngine:
         contradictions: list[ContradictionRecord] = []
         by_component: dict[str, list[EvidenceRecord]] = {}
         for ev in evidence:
+            if "prompt_injection_detected" in ev.flags:
+                continue
             by_component.setdefault(ev.component.lower(), []).append(ev)
 
         c_idx = 1

@@ -12,6 +12,7 @@ from backend.schemas.diagnosis_schema import (
 )
 from backend.schemas.evidence_schema import EvidenceRecord
 from backend.schemas.incident_schema import IncidentBundle
+from backend.security.secret_masker import secret_masker
 
 
 class DiagnosisAgent:
@@ -29,7 +30,11 @@ class DiagnosisAgent:
         dep = investigation.dependency_analysis
         first_comp = dep.first_affected_component or detection.first_affected_component or primary_alert.component
 
-        symptom = primary_alert.message
+        symptom = secret_masker.mask_text(primary_alert.message).masked_text
+        alert_evidence_ids = [
+            ev.evidence_id for ev in evidence
+            if ev.source == "alert_signal" and ev.component == primary_alert.component
+        ]
         missing_evidence = self._identify_missing_evidence(bundle, investigation)
         uncertainties: list[str] = []
 
@@ -75,6 +80,7 @@ class DiagnosisAgent:
                 ],
                 confidence=conf,
                 evidence_ids=supporting_ids,
+                claim_evidence={"symptom": alert_evidence_ids, "immediate_failure": supporting_ids, "root_cause": supporting_ids, "causal_chain": supporting_ids},
                 missing_evidence=missing_evidence,
                 uncertainties=uncertainties,
             )
@@ -104,6 +110,7 @@ class DiagnosisAgent:
                 ],
                 confidence=conf,
                 evidence_ids=supporting_ids,
+                claim_evidence={"symptom": alert_evidence_ids, "immediate_failure": supporting_ids, "root_cause": supporting_ids, "causal_chain": supporting_ids},
                 missing_evidence=missing_evidence or ["logs", "metrics", "pipeline_runs"],
                 uncertainties=uncertainties + ["Additional telemetry is required before root cause can be established."],
             )
@@ -149,7 +156,7 @@ class DiagnosisAgent:
             for node in downstream_nodes
         ]
         if primary_alert.component != first_comp and primary_alert.component not in downstream_nodes:
-            downstream_consequences.append(f"Alert surfaced on '{primary_alert.component}': {primary_alert.message}")
+            downstream_consequences.append(f"Alert surfaced on '{primary_alert.component}': {symptom}")
 
         causal_chain = self._build_causal_chain(
             first_comp=first_comp,
@@ -174,6 +181,7 @@ class DiagnosisAgent:
         if llm_res.used_llm:
             if llm_res.root_cause_override:
                 root_cause = llm_res.root_cause_override
+                rc_evidence_ids = list(dict.fromkeys(llm_res.evidence_ids))
             if llm_res.immediate_failure_override:
                 immediate_failure = llm_res.immediate_failure_override
         elif llm_res.warning:
@@ -196,6 +204,12 @@ class DiagnosisAgent:
             causal_chain=causal_chain,
             confidence=conf,
             evidence_ids=list(dict.fromkeys(rc_evidence_ids)),
+            claim_evidence={
+                "symptom": alert_evidence_ids,
+                "immediate_failure": list(dict.fromkeys(rc_evidence_ids)),
+                "root_cause": list(dict.fromkeys(rc_evidence_ids)),
+                "causal_chain": list(dict.fromkeys(rc_evidence_ids)),
+            },
             missing_evidence=missing_evidence,
             uncertainties=uncertainties,
         )
@@ -247,18 +261,28 @@ class DiagnosisAgent:
     def _extract_immediate_failure(first_comp: str, evidence: list[EvidenceRecord], fallback_msg: str) -> str:
         # Prefer error logs or failed pipeline runs on the first affected component
         for ev in evidence:
+            if "prompt_injection_detected" in ev.flags:
+                continue
             if ev.source == "error_logs" and ev.component == first_comp:
                 return f"Component '{first_comp}' logged error: {ev.description}"
         for ev in evidence:
+            if "prompt_injection_detected" in ev.flags:
+                continue
             if ev.source == "pipeline_execution_history" and ev.metadata.get("failed"):
                 return f"Pipeline failure observed on '{ev.component}': {ev.description}"
         for ev in evidence:
+            if "prompt_injection_detected" in ev.flags:
+                continue
             if ev.source == "error_logs":
                 return f"Component '{ev.component}' logged error: {ev.description}"
         for ev in evidence:
+            if "prompt_injection_detected" in ev.flags:
+                continue
             if ev.source == "source_data" and ev.metadata.get("has_anomaly"):
                 return f"Source data anomaly detected on '{ev.component}': {ev.description}"
         for ev in evidence:
+            if "prompt_injection_detected" in ev.flags:
+                continue
             if ev.source == "metrics" and ev.metadata.get("breached"):
                 return f"Operational metric breached on '{ev.component}': {ev.description}"
         return f"Observed failure condition on '{first_comp}': {fallback_msg}"

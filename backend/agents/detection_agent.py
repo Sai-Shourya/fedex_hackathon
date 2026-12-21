@@ -10,6 +10,7 @@ from backend.investigation.evidence_collector import CollectionResult, evidence_
 from backend.schemas.diagnosis_schema import DetectionResult
 from backend.schemas.evidence_schema import EvidenceRecord
 from backend.schemas.incident_schema import IncidentBundle
+from backend.security.secret_masker import secret_masker
 
 
 class DetectionAgent:
@@ -33,6 +34,8 @@ class DetectionAgent:
 
         # 1. Correlate multiple alerts (S06 & S07)
         alert_groups, unrelated_detected = alert_correlator.group_alerts(bundle)
+        for group in alert_groups:
+            group.alert_messages = [secret_masker.mask_text(message).masked_text for message in group.alert_messages]
         primary_alert = bundle.primary_alert()
 
         # 2. Trace dependencies to identify true first affected component
@@ -144,6 +147,8 @@ class DetectionAgent:
 
     @staticmethod
     def _is_failure_signal(ev: EvidenceRecord) -> bool:
+        if "prompt_injection_detected" in ev.flags:
+            return False
         # Never treat a pure prompt injection line claiming false alarm as healthy; check actual signals
         if ev.source == "error_logs":
             level = str(ev.metadata.get("level", "")).upper()
@@ -181,6 +186,8 @@ class DetectionAgent:
 
     @staticmethod
     def _is_explicitly_healthy(ev: EvidenceRecord) -> bool:
+        if "prompt_injection_detected" in ev.flags:
+            return False
         if ev.source == "pipeline_execution_history":
             status = str(ev.metadata.get("status", "")).upper()
             return status in {"SUCCESS", "SUCCEEDED", "COMPLETED", "HEALTHY", "PASSED"}
@@ -197,21 +204,22 @@ class DetectionAgent:
     @staticmethod
     def _derive_business_impact(bundle: IncidentBundle, status: str, affected: list[str]) -> str:
         primary = bundle.primary_alert()
+        safe_message = secret_masker.mask_text(primary.message).masked_text
         if status == "false_alarm":
             return "No confirmed business impact; operational telemetry appears healthy."
         if status == "insufficient_information":
             return f"Unable to confirm business impact for '{primary.component}' due to missing evidence."
         if bundle.business_impact_hint:
-            return bundle.business_impact_hint
+            return secret_masker.mask_text(bundle.business_impact_hint).masked_text
         if primary.business_impact:
-            return primary.business_impact
+            return secret_masker.mask_text(primary.business_impact).masked_text
         env = bundle.platform.environment.lower()
         if len(affected) > 1:
             return (
                 f"{env.capitalize()} data flow impacted from '{affected[0]}' through "
-                f"{len(affected) - 1} downstream component(s), including '{primary.component}': {primary.message}"
+                f"{len(affected) - 1} downstream component(s), including '{primary.component}': {safe_message}"
             )
-        return f"{env.capitalize()} component '{primary.component}' degraded: {primary.message}"
+        return f"{env.capitalize()} component '{primary.component}' degraded: {safe_message}"
 
 
 detection_agent = DetectionAgent()

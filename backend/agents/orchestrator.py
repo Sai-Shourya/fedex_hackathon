@@ -97,7 +97,7 @@ def build_human_readable_report(output: DiagnosisOutput) -> str:
         f"- **Read-Only Enforced:** {'Yes' if meta.read_only_enforced else 'No'}",
         f"- **Prompt / Config Version:** `{meta.prompt_version}`",
         "",
-        "> **Round 1 Scope Notice:** This platform operates strictly read-only. Automated remediation and human-approval workflows are deferred to Round 2.",
+        "> **Round 1 Scope Notice:** This report ends at diagnosis. It does not propose or apply remediation and does not implement an approval workflow.",
     ])
     return "\n".join(lines)
 
