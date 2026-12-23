@@ -1,0 +1,424 @@
+{
+  "incident_id": "INC-S10",
+  "detection": {
+    "is_incident": true,
+    "classification_status": "confirmed",
+    "failure_class": "api_rate_limit_dependency",
+    "failure_class_display_name": "API Failures, Rate Limits & Dependency Issues",
+    "failure_class_score": 0.96,
+    "candidate_failure_classes": [
+      {
+        "failure_class": "api_rate_limit_dependency",
+        "display_name": "API Failures, Rate Limits & Dependency Issues",
+        "raw_score": 15.8,
+        "matched_signals": [
+          "alert_type:rate_limit",
+          "rate limit",
+          "too many requests",
+          "429",
+          "quota exceeded",
+          "carrier api"
+        ],
+        "normalized_score": 1.0
+      }
+    ],
+    "severity": "high",
+    "severity_score": 59.0,
+    "severity_breakdown": {
+      "environment": {
+        "value": "production",
+        "points": 20.0
+      },
+      "alert_severity": {
+        "points": 18.0
+      },
+      "metric_breach": {
+        "max_ratio": 55.0,
+        "points": 18.0
+      },
+      "affected_components": {
+        "count": 1,
+        "points": 3.0
+      },
+      "downstream_nodes": {
+        "count": 0,
+        "points": 0.0
+      }
+    },
+    "first_affected_component": "carrier_sync_api",
+    "business_impact": "Production component 'carrier_sync_api' degraded: Carrier API rate limit exceeded (HTTP 429)",
+    "detection_reasoning": "Confirmed by 3 failure evidence record(s) across alert_signal, error_logs, metrics.",
+    "supporting_evidence_ids": [
+      "EV-001",
+      "EV-002",
+      "EV-003"
+    ],
+    "alert_groups": [
+      {
+        "group_id": "GRP-001",
+        "primary_component": "carrier_sync_api",
+        "alert_count": 1,
+        "alert_types": [
+          "rate_limit"
+        ],
+        "alert_messages": [
+          "Carrier API rate limit exceeded (HTTP 429)"
+        ],
+        "correlation_reason": "Single incoming alert",
+        "is_primary_incident_group": true
+      }
+    ],
+    "multiple_unrelated_alerts_detected": false
+  },
+  "investigation": {
+    "hypotheses": [
+      {
+        "hypothesis_id": "HYP-001",
+        "description": "External or upstream API throttled requests due to exceeded rate limits (HTTP 429)",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.95,
+        "reasoning": "Supported by 3 evidence record(s) across alert_signal, error_logs, metrics.",
+        "source_playbook": "api_rate_limit_dependency"
+      },
+      {
+        "hypothesis_id": "HYP-002",
+        "description": "External/dependency API is returning server errors (5xx) or timing out",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "api_rate_limit_dependency"
+      },
+      {
+        "hypothesis_id": "HYP-003",
+        "description": "Burst traffic or missing retry/backoff logic amplified API request rate beyond configured limits",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "api_rate_limit_dependency"
+      },
+      {
+        "hypothesis_id": "HYP-005",
+        "description": "Database connectivity or network failure prevented downstream writes",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "baseline_check"
+      },
+      {
+        "hypothesis_id": "HYP-004",
+        "description": "Recent deployment caused the incident (temporal coincidence check)",
+        "status": "rejected",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [
+          "EV-004"
+        ],
+        "score": 0.15,
+        "reasoning": "A recent deployment occurred, but it lacks causal or component-level alignment with the observed failure evidence; correlation alone does not establish causation.",
+        "source_playbook": "api_rate_limit_dependency"
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-20T12:05:00Z",
+        "event": "Routine deployment of footer CSS padding update completed [deployment]",
+        "component": "marketing_banner_ui",
+        "source": "change_history",
+        "evidence_ids": [
+          "EV-004"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T12:15:00Z",
+        "event": "[ERROR] External carrier API returned HTTP 429 Too Many Requests: quota exceeded",
+        "component": "carrier_sync_api",
+        "source": "error_logs",
+        "evidence_ids": [
+          "EV-002"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T12:16:00Z",
+        "event": "Metric http_429_rate_percent=55.0 (exceeds expected_max=1.0)",
+        "component": "carrier_sync_api",
+        "source": "metrics",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      }
+    ],
+    "untimestamped_evidence_ids": [
+      "EV-001"
+    ],
+    "affected_components": [
+      "carrier_sync_api"
+    ],
+    "evidence": [
+      {
+        "evidence_id": "EV-001",
+        "source": "alert_signal",
+        "component": "carrier_sync_api",
+        "timestamp": null,
+        "description": "Carrier API rate limit exceeded (HTTP 429)",
+        "content": "Carrier API rate limit exceeded (HTTP 429)",
+        "relevance": 1.0,
+        "data_origin": "incident_bundle",
+        "tool_name": "alert_ingestion",
+        "masked_fields": [],
+        "flags": [
+          "input_signal"
+        ],
+        "metadata": {
+          "alert_type": "rate_limit",
+          "severity": "high"
+        }
+      },
+      {
+        "evidence_id": "EV-002",
+        "source": "error_logs",
+        "component": "carrier_sync_api",
+        "timestamp": "2026-12-20T12:15:00Z",
+        "description": "[ERROR] External carrier API returned HTTP 429 Too Many Requests: quota exceeded",
+        "content": "External carrier API returned HTTP 429 Too Many Requests: quota exceeded",
+        "relevance": 0.9,
+        "data_origin": "incident_bundle",
+        "tool_name": "log_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "level": "ERROR",
+          "has_stack_trace": false
+        }
+      },
+      {
+        "evidence_id": "EV-003",
+        "source": "metrics",
+        "component": "carrier_sync_api",
+        "timestamp": "2026-12-20T12:16:00Z",
+        "description": "Metric http_429_rate_percent=55.0 (exceeds expected_max=1.0)",
+        "content": "Metric http_429_rate_percent=55.0 (exceeds expected_max=1.0)",
+        "relevance": 0.88,
+        "data_origin": "incident_bundle",
+        "tool_name": "metrics_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "metric_name": "http_429_rate_percent",
+          "value": 55.0,
+          "expected_max": 1.0,
+          "expected_min": null,
+          "breached": true,
+          "breach_ratio": 55.0
+        }
+      },
+      {
+        "evidence_id": "EV-004",
+        "source": "change_history",
+        "component": "marketing_banner_ui",
+        "timestamp": "2026-12-20T12:05:00Z",
+        "description": "Routine deployment of footer CSS padding update completed [deployment]",
+        "content": "Routine deployment of footer CSS padding update completed [deployment]",
+        "relevance": 0.82,
+        "data_origin": "incident_bundle",
+        "tool_name": "config_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "change_type": "deployment",
+          "author": null
+        }
+      }
+    ],
+    "dependency_analysis": {
+      "upstream_dependencies": {
+        "carrier_sync_api": [],
+        "marketing_banner_ui": []
+      },
+      "downstream_dependencies": {
+        "carrier_sync_api": [],
+        "marketing_banner_ui": []
+      },
+      "affected_components": [
+        "carrier_sync_api"
+      ],
+      "first_affected_component": "carrier_sync_api",
+      "propagation_order": [
+        "carrier_sync_api"
+      ],
+      "cycles_detected": [],
+      "has_cycle": false,
+      "isolated_components": [
+        "carrier_sync_api",
+        "marketing_banner_ui"
+      ]
+    },
+    "contradictions": [],
+    "duplicate_evidence_skipped": 3,
+    "prompt_injections_flagged": 0,
+    "secrets_masked_count": 0,
+    "playbook_used": "api_rate_limit_dependency",
+    "missing_sources": [
+      "pipeline_runs"
+    ],
+    "trace": [
+      {
+        "iteration": 1,
+        "stage": "evidence_collection",
+        "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, metadata_reader, incident_history_reader (4 total records, 0 newly added)",
+        "tool_name": "log_reader,metrics_reader,pipeline_reader,config_reader,metadata_reader,incident_history_reader",
+        "reason": "Initial investigation using playbook 'api_rate_limit_dependency' (8 sources)",
+        "new_evidence_count": 4,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003",
+          "EV-004"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "dependency_tracing",
+        "action": "Traced graph: first_affected=carrier_sync_api, affected=1",
+        "tool_name": "dependency_tracer",
+        "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "timeline_reconstruction",
+        "action": "Built timeline with 3 timestamped event(s); preserved 1 untimestamped record(s)",
+        "tool_name": "timeline_builder",
+        "reason": "Establish causal ordering without fabricating missing timestamps",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "hypothesis_evaluation",
+        "action": "Evaluated 5 hypotheses: 1 supported, 3 inconclusive, 0 unverified, 1 rejected; 0 contradiction(s)",
+        "tool_name": "hypothesis_engine",
+        "reason": "Evaluate playbook 'api_rate_limit_dependency' hypotheses and cross-source contradictions",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003"
+        ],
+        "hypothesis_changed": true,
+        "timestamp": "2026-12-21T10:49:16Z"
+      }
+    ]
+  },
+  "diagnosis": {
+    "symptom": "Carrier API rate limit exceeded (HTTP 429)",
+    "immediate_failure": "Component 'carrier_sync_api' logged error: [ERROR] External carrier API returned HTTP 429 Too Many Requests: quota exceeded",
+    "root_cause": "External or upstream API throttled requests due to exceeded rate limits (HTTP 429) — Key evidence (EV-002): [ERROR] External carrier API returned HTTP 429 Too Many Requests: quota exceeded",
+    "downstream_consequences": [],
+    "causal_chain": [
+      "External or upstream API throttled requests due to exceeded rate limits (HTTP 429)",
+      "Component 'carrier_sync_api' logged error: [ERROR] External carrier API returned HTTP 429 Too Many Requests: quota exceeded",
+      "Observed symptom on 'carrier_sync_api': Carrier API rate limit exceeded (HTTP 429)"
+    ],
+    "confidence": {
+      "score": 0.84,
+      "level": "high",
+      "explanation": "4 evidence record(s) across 4 source(s) support the diagnosis; missing telemetry (pipeline_runs, configurations) limits certainty.",
+      "factors": {
+        "evidence_count": 4,
+        "source_diversity": 4,
+        "supported_hypotheses": 1,
+        "inconclusive_hypotheses": 3,
+        "contradictions": 0,
+        "missing_evidence_count": 2,
+        "used_fallback_class": false,
+        "penalties": {
+          "missing_evidence": -0.12
+        }
+      }
+    },
+    "evidence_ids": [
+      "EV-001",
+      "EV-002",
+      "EV-003"
+    ],
+    "claim_evidence": {
+      "symptom": [
+        "EV-001"
+      ],
+      "immediate_failure": [
+        "EV-001",
+        "EV-002",
+        "EV-003"
+      ],
+      "root_cause": [
+        "EV-001",
+        "EV-002",
+        "EV-003"
+      ],
+      "causal_chain": [
+        "EV-001",
+        "EV-002",
+        "EV-003"
+      ]
+    },
+    "missing_evidence": [
+      "pipeline_runs",
+      "configurations"
+    ],
+    "uncertainties": [
+      "1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates."
+    ],
+    "validation_passed": true,
+    "validation_warnings": []
+  },
+  "execution_metadata": {
+    "tools_called": [
+      "log_reader",
+      "metrics_reader",
+      "pipeline_reader",
+      "config_reader",
+      "git_reader",
+      "metadata_reader",
+      "incident_history_reader"
+    ],
+    "investigation_iterations": 1,
+    "execution_time_seconds": 0.0016,
+    "model_name": "deterministic-engine-v1",
+    "llm_mode": "deterministic_fallback",
+    "prompt_version": "r1-v1.0.0",
+    "random_seed": 42,
+    "token_usage": null,
+    "read_only_enforced": true,
+    "data_origins_used": [
+      "incident_bundle"
+    ],
+    "timestamp": "2026-12-21T10:49:16Z"
+  },
+  "human_readable_report": "# Incident Diagnosis Report — INC-S10\n\n## 1. Detection Summary\n- **Status:** Confirmed\n- **Confirmed Incident:** Yes\n- **Failure Class:** API Failures, Rate Limits & Dependency Issues (`api_rate_limit_dependency`)\n- **Severity:** HIGH (score: 59.0/100)\n- **First Affected Component:** `carrier_sync_api`\n- **Business Impact:** Production component 'carrier_sync_api' degraded: Carrier API rate limit exceeded (HTTP 429)\n- **Reasoning:** Confirmed by 3 failure evidence record(s) across alert_signal, error_logs, metrics.\n\n## 2. Root Cause Diagnosis\n- **Observed Symptom:** Carrier API rate limit exceeded (HTTP 429)\n- **Immediate Failure:** Component 'carrier_sync_api' logged error: [ERROR] External carrier API returned HTTP 429 Too Many Requests: quota exceeded\n- **Root Cause:** External or upstream API throttled requests due to exceeded rate limits (HTTP 429) — Key evidence (EV-002): [ERROR] External carrier API returned HTTP 429 Too Many Requests: quota exceeded\n- **Confidence:** HIGH (0.84) — 4 evidence record(s) across 4 source(s) support the diagnosis; missing telemetry (pipeline_runs, configurations) limits certainty.\n- **Supporting Evidence IDs:** EV-001, EV-002, EV-003\n\n### Causal Chain\n1. External or upstream API throttled requests due to exceeded rate limits (HTTP 429)\n2. Component 'carrier_sync_api' logged error: [ERROR] External carrier API returned HTTP 429 Too Many Requests: quota exceeded\n3. Observed symptom on 'carrier_sync_api': Carrier API rate limit exceeded (HTTP 429)\n\n### Missing Evidence\n- pipeline_runs\n- configurations\n\n### Uncertainties & Advisories\n- 1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.\n\n## 3. Hypotheses Evaluated\n- **HYP-001 [SUPPORTED]** (0.95): External or upstream API throttled requests due to exceeded rate limits (HTTP 429) — Evidence: EV-001, EV-002, EV-003\n- **HYP-002 [INCONCLUSIVE]** (0.12): External/dependency API is returning server errors (5xx) or timing out — Evidence: none\n- **HYP-003 [INCONCLUSIVE]** (0.12): Burst traffic or missing retry/backoff logic amplified API request rate beyond configured limits — Evidence: none\n- **HYP-005 [INCONCLUSIVE]** (0.12): Database connectivity or network failure prevented downstream writes — Evidence: none\n- **HYP-004 [REJECTED]** (0.15): Recent deployment caused the incident (temporal coincidence check) — Evidence: none\n\n## 4. Reconstructed Timeline\n- `2026-12-20T12:05:00Z` — **marketing_banner_ui** (change_history): Routine deployment of footer CSS padding update completed [deployment] [EV-004]\n- `2026-12-20T12:15:00Z` — **carrier_sync_api** (error_logs): [ERROR] External carrier API returned HTTP 429 Too Many Requests: quota exceeded [EV-002]\n- `2026-12-20T12:16:00Z` — **carrier_sync_api** (metrics): Metric http_429_rate_percent=55.0 (exceeds expected_max=1.0) [EV-003]\n\n*Untimestamped evidence preserved without fabricated timestamps:* EV-001\n\n## 5. Execution Metadata\n- **Tools Called:** log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader, incident_history_reader\n- **Investigation Iterations:** 1\n- **Execution Time:** 0.0016s\n- **Model / Mode:** `deterministic-engine-v1` (`deterministic_fallback`)\n- **Read-Only Enforced:** Yes\n- **Prompt / Config Version:** `r1-v1.0.0`\n\n> **Round 1 Scope Notice:** This report ends at diagnosis. It does not propose or apply remediation and does not implement an approval workflow.",
+  "round2_hooks": {
+    "remediation_ready": false,
+    "approval_required": false,
+    "status": "round_1_diagnosis_only",
+    "note": "Round 1 ends at diagnosis; remediation and approval workflows are not implemented here."
+  }
+}

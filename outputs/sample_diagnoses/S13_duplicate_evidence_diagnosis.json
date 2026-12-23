@@ -1,0 +1,446 @@
+{
+  "incident_id": "INC-S13",
+  "detection": {
+    "is_incident": true,
+    "classification_status": "confirmed",
+    "failure_class": "sql_or_transformation_error",
+    "failure_class_display_name": "SQL or Transformation Error",
+    "failure_class_score": 0.86,
+    "candidate_failure_classes": [
+      {
+        "failure_class": "sql_or_transformation_error",
+        "display_name": "SQL or Transformation Error",
+        "raw_score": 7.4,
+        "matched_signals": [
+          "alert_type:sql_error",
+          "sql error",
+          "column not found"
+        ],
+        "normalized_score": 1.0
+      },
+      {
+        "failure_class": "data_pipeline_failure",
+        "display_name": "Data Pipeline Failure",
+        "raw_score": 1.2,
+        "matched_signals": [
+          "job failed"
+        ],
+        "normalized_score": 0.16
+      }
+    ],
+    "severity": "medium",
+    "severity_score": 41.0,
+    "severity_breakdown": {
+      "environment": {
+        "value": "production",
+        "points": 20.0
+      },
+      "alert_severity": {
+        "points": 18.0
+      },
+      "affected_components": {
+        "count": 1,
+        "points": 3.0
+      },
+      "downstream_nodes": {
+        "count": 0,
+        "points": 0.0
+      }
+    },
+    "first_affected_component": "metrics_sql_job",
+    "business_impact": "Production component 'metrics_sql_job' degraded: SQL job failed repeatedly",
+    "detection_reasoning": "Confirmed by 2 failure evidence record(s) across error_logs, metrics.",
+    "supporting_evidence_ids": [
+      "EV-002",
+      "EV-003"
+    ],
+    "alert_groups": [
+      {
+        "group_id": "GRP-001",
+        "primary_component": "metrics_sql_job",
+        "alert_count": 1,
+        "alert_types": [
+          "sql_error"
+        ],
+        "alert_messages": [
+          "SQL job failed repeatedly"
+        ],
+        "correlation_reason": "Single incoming alert",
+        "is_primary_incident_group": true
+      }
+    ],
+    "multiple_unrelated_alerts_detected": false
+  },
+  "investigation": {
+    "hypotheses": [
+      {
+        "hypothesis_id": "HYP-001",
+        "description": "Transformation SQL references a missing, renamed, or invalid column/table identifier",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.95,
+        "reasoning": "Supported by 3 evidence record(s) across alert_signal, error_logs, metrics.",
+        "source_playbook": "sql_or_transformation_error"
+      },
+      {
+        "hypothesis_id": "HYP-003",
+        "description": "A recent SQL/dbt change introduced a broken transformation query",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.95,
+        "reasoning": "Supported by 3 evidence record(s) across alert_signal, error_logs, metrics.",
+        "source_playbook": "sql_or_transformation_error"
+      },
+      {
+        "hypothesis_id": "HYP-002",
+        "description": "Transformation hit a runtime SQL error such as division by zero, type cast failure, or bad syntax",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "sql_or_transformation_error"
+      },
+      {
+        "hypothesis_id": "HYP-004",
+        "description": "Database connectivity or network failure prevented downstream writes",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "baseline_check"
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-20T13:25:00Z",
+        "event": "[ERROR] SQL error: column not found total_freight",
+        "component": "metrics_sql_job",
+        "source": "error_logs",
+        "evidence_ids": [
+          "EV-002"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T13:26:00Z",
+        "event": "Metric sql_error_count=5.0 (exceeds expected_max=0.0)",
+        "component": "metrics_sql_job",
+        "source": "metrics",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      }
+    ],
+    "untimestamped_evidence_ids": [
+      "EV-001"
+    ],
+    "affected_components": [
+      "metrics_sql_job"
+    ],
+    "evidence": [
+      {
+        "evidence_id": "EV-001",
+        "source": "alert_signal",
+        "component": "metrics_sql_job",
+        "timestamp": null,
+        "description": "SQL job failed repeatedly",
+        "content": "SQL job failed repeatedly",
+        "relevance": 1.0,
+        "data_origin": "incident_bundle",
+        "tool_name": "alert_ingestion",
+        "masked_fields": [],
+        "flags": [
+          "input_signal"
+        ],
+        "metadata": {
+          "alert_type": "sql_error",
+          "severity": "high"
+        }
+      },
+      {
+        "evidence_id": "EV-002",
+        "source": "error_logs",
+        "component": "metrics_sql_job",
+        "timestamp": "2026-12-20T13:25:00Z",
+        "description": "[ERROR] SQL error: column not found total_freight",
+        "content": "SQL error: column not found total_freight",
+        "relevance": 0.9,
+        "data_origin": "incident_bundle",
+        "tool_name": "log_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "level": "ERROR",
+          "has_stack_trace": false
+        }
+      },
+      {
+        "evidence_id": "EV-003",
+        "source": "metrics",
+        "component": "metrics_sql_job",
+        "timestamp": "2026-12-20T13:26:00Z",
+        "description": "Metric sql_error_count=5.0 (exceeds expected_max=0.0)",
+        "content": "Metric sql_error_count=5.0 (exceeds expected_max=0.0)",
+        "relevance": 0.88,
+        "data_origin": "incident_bundle",
+        "tool_name": "metrics_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "metric_name": "sql_error_count",
+          "value": 5.0,
+          "expected_max": 0.0,
+          "expected_min": null,
+          "breached": true,
+          "breach_ratio": null
+        }
+      }
+    ],
+    "dependency_analysis": {
+      "upstream_dependencies": {
+        "metrics_sql_job": []
+      },
+      "downstream_dependencies": {
+        "metrics_sql_job": []
+      },
+      "affected_components": [
+        "metrics_sql_job"
+      ],
+      "first_affected_component": "metrics_sql_job",
+      "propagation_order": [
+        "metrics_sql_job"
+      ],
+      "cycles_detected": [],
+      "has_cycle": false,
+      "isolated_components": [
+        "metrics_sql_job"
+      ]
+    },
+    "contradictions": [],
+    "duplicate_evidence_skipped": 8,
+    "prompt_injections_flagged": 0,
+    "secrets_masked_count": 0,
+    "playbook_used": "sql_or_transformation_error",
+    "missing_sources": [
+      "pipeline_runs"
+    ],
+    "trace": [
+      {
+        "iteration": 1,
+        "stage": "evidence_collection",
+        "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader (3 total records, 0 newly added)",
+        "tool_name": "log_reader,metrics_reader,pipeline_reader,config_reader,git_reader,metadata_reader",
+        "reason": "Initial investigation using playbook 'sql_or_transformation_error' (9 sources)",
+        "new_evidence_count": 3,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "dependency_tracing",
+        "action": "Traced graph: first_affected=metrics_sql_job, affected=1",
+        "tool_name": "dependency_tracer",
+        "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "timeline_reconstruction",
+        "action": "Built timeline with 2 timestamped event(s); preserved 1 untimestamped record(s)",
+        "tool_name": "timeline_builder",
+        "reason": "Establish causal ordering without fabricating missing timestamps",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "hypothesis_evaluation",
+        "action": "Evaluated 4 hypotheses: 2 supported, 2 inconclusive, 0 unverified, 0 rejected; 0 contradiction(s)",
+        "tool_name": "hypothesis_engine",
+        "reason": "Evaluate playbook 'sql_or_transformation_error' hypotheses and cross-source contradictions",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003",
+          "EV-001",
+          "EV-002",
+          "EV-003"
+        ],
+        "hypothesis_changed": true,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "evidence_collection",
+        "action": "Queried read-only adapters: config_reader, git_reader, metadata_reader, incident_history_reader (3 total records, 0 newly added)",
+        "tool_name": "config_reader,git_reader,metadata_reader,incident_history_reader",
+        "reason": "Confidence is 0.55 (medium); expanding investigation to additional sources: git_commits, configuration, change_history, source_data, pipeline_metadata, past_incidents",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "dependency_tracing",
+        "action": "Traced graph: first_affected=metrics_sql_job, affected=1",
+        "tool_name": "dependency_tracer",
+        "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "timeline_reconstruction",
+        "action": "Built timeline with 2 timestamped event(s); preserved 1 untimestamped record(s)",
+        "tool_name": "timeline_builder",
+        "reason": "Establish causal ordering without fabricating missing timestamps",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "hypothesis_evaluation",
+        "action": "Evaluated 4 hypotheses: 2 supported, 2 inconclusive, 0 unverified, 0 rejected; 0 contradiction(s)",
+        "tool_name": "hypothesis_engine",
+        "reason": "Evaluate playbook 'sql_or_transformation_error' hypotheses and cross-source contradictions",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003",
+          "EV-001",
+          "EV-002",
+          "EV-003"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      }
+    ]
+  },
+  "diagnosis": {
+    "symptom": "SQL job failed repeatedly",
+    "immediate_failure": "Component 'metrics_sql_job' logged error: [ERROR] SQL error: column not found total_freight",
+    "root_cause": "Transformation SQL references a missing, renamed, or invalid column/table identifier — Key evidence (EV-002): [ERROR] SQL error: column not found total_freight — Competing unresolved hypothesis: A recent SQL/dbt change introduced a broken transformation query",
+    "downstream_consequences": [],
+    "causal_chain": [
+      "Transformation SQL references a missing, renamed, or invalid column/table identifier",
+      "Component 'metrics_sql_job' logged error: [ERROR] SQL error: column not found total_freight",
+      "Observed symptom on 'metrics_sql_job': SQL job failed repeatedly"
+    ],
+    "confidence": {
+      "score": 0.55,
+      "level": "medium",
+      "explanation": "3 evidence record(s) across 3 source(s) support the diagnosis; missing telemetry (pipeline_runs, change_history_or_git_commits, configurations) limits certainty; multiple competing hypotheses remain plausible.",
+      "factors": {
+        "evidence_count": 3,
+        "source_diversity": 3,
+        "supported_hypotheses": 2,
+        "inconclusive_hypotheses": 2,
+        "contradictions": 0,
+        "missing_evidence_count": 3,
+        "used_fallback_class": false,
+        "penalties": {
+          "missing_evidence": -0.18,
+          "competing_hypotheses": -0.12
+        }
+      }
+    },
+    "evidence_ids": [
+      "EV-001",
+      "EV-002",
+      "EV-003"
+    ],
+    "claim_evidence": {
+      "symptom": [
+        "EV-001"
+      ],
+      "immediate_failure": [
+        "EV-001",
+        "EV-002",
+        "EV-003"
+      ],
+      "root_cause": [
+        "EV-001",
+        "EV-002",
+        "EV-003"
+      ],
+      "causal_chain": [
+        "EV-001",
+        "EV-002",
+        "EV-003"
+      ]
+    },
+    "missing_evidence": [
+      "pipeline_runs",
+      "change_history_or_git_commits",
+      "configurations"
+    ],
+    "uncertainties": [
+      "1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.",
+      "Multiple competing hypotheses remain plausible (2 supported): 'Transformation SQL references a missing, renamed, or invalid column/table identifier' and 'A recent SQL/dbt change introduced a broken transformation query'."
+    ],
+    "validation_passed": true,
+    "validation_warnings": []
+  },
+  "execution_metadata": {
+    "tools_called": [
+      "log_reader",
+      "metrics_reader",
+      "pipeline_reader",
+      "config_reader",
+      "git_reader",
+      "metadata_reader",
+      "incident_history_reader"
+    ],
+    "investigation_iterations": 2,
+    "execution_time_seconds": 0.0022,
+    "model_name": "deterministic-engine-v1",
+    "llm_mode": "deterministic_fallback",
+    "prompt_version": "r1-v1.0.0",
+    "random_seed": 42,
+    "token_usage": null,
+    "read_only_enforced": true,
+    "data_origins_used": [
+      "incident_bundle"
+    ],
+    "timestamp": "2026-12-21T10:49:16Z"
+  },
+  "human_readable_report": "# Incident Diagnosis Report — INC-S13\n\n## 1. Detection Summary\n- **Status:** Confirmed\n- **Confirmed Incident:** Yes\n- **Failure Class:** SQL or Transformation Error (`sql_or_transformation_error`)\n- **Severity:** MEDIUM (score: 41.0/100)\n- **First Affected Component:** `metrics_sql_job`\n- **Business Impact:** Production component 'metrics_sql_job' degraded: SQL job failed repeatedly\n- **Reasoning:** Confirmed by 2 failure evidence record(s) across error_logs, metrics.\n\n## 2. Root Cause Diagnosis\n- **Observed Symptom:** SQL job failed repeatedly\n- **Immediate Failure:** Component 'metrics_sql_job' logged error: [ERROR] SQL error: column not found total_freight\n- **Root Cause:** Transformation SQL references a missing, renamed, or invalid column/table identifier — Key evidence (EV-002): [ERROR] SQL error: column not found total_freight — Competing unresolved hypothesis: A recent SQL/dbt change introduced a broken transformation query\n- **Confidence:** MEDIUM (0.55) — 3 evidence record(s) across 3 source(s) support the diagnosis; missing telemetry (pipeline_runs, change_history_or_git_commits, configurations) limits certainty; multiple competing hypotheses remain plausible.\n- **Supporting Evidence IDs:** EV-001, EV-002, EV-003\n\n### Causal Chain\n1. Transformation SQL references a missing, renamed, or invalid column/table identifier\n2. Component 'metrics_sql_job' logged error: [ERROR] SQL error: column not found total_freight\n3. Observed symptom on 'metrics_sql_job': SQL job failed repeatedly\n\n### Missing Evidence\n- pipeline_runs\n- change_history_or_git_commits\n- configurations\n\n### Uncertainties & Advisories\n- 1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.\n- Multiple competing hypotheses remain plausible (2 supported): 'Transformation SQL references a missing, renamed, or invalid column/table identifier' and 'A recent SQL/dbt change introduced a broken transformation query'.\n\n## 3. Hypotheses Evaluated\n- **HYP-001 [SUPPORTED]** (0.95): Transformation SQL references a missing, renamed, or invalid column/table identifier — Evidence: EV-001, EV-002, EV-003\n- **HYP-003 [SUPPORTED]** (0.95): A recent SQL/dbt change introduced a broken transformation query — Evidence: EV-001, EV-002, EV-003\n- **HYP-002 [INCONCLUSIVE]** (0.12): Transformation hit a runtime SQL error such as division by zero, type cast failure, or bad syntax — Evidence: none\n- **HYP-004 [INCONCLUSIVE]** (0.12): Database connectivity or network failure prevented downstream writes — Evidence: none\n\n## 4. Reconstructed Timeline\n- `2026-12-20T13:25:00Z` — **metrics_sql_job** (error_logs): [ERROR] SQL error: column not found total_freight [EV-002]\n- `2026-12-20T13:26:00Z` — **metrics_sql_job** (metrics): Metric sql_error_count=5.0 (exceeds expected_max=0.0) [EV-003]\n\n*Untimestamped evidence preserved without fabricated timestamps:* EV-001\n\n## 5. Execution Metadata\n- **Tools Called:** log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader, incident_history_reader\n- **Investigation Iterations:** 2\n- **Execution Time:** 0.0022s\n- **Model / Mode:** `deterministic-engine-v1` (`deterministic_fallback`)\n- **Read-Only Enforced:** Yes\n- **Prompt / Config Version:** `r1-v1.0.0`\n\n> **Round 1 Scope Notice:** This report ends at diagnosis. It does not propose or apply remediation and does not implement an approval workflow.",
+  "round2_hooks": {
+    "remediation_ready": false,
+    "approval_required": false,
+    "status": "round_1_diagnosis_only",
+    "note": "Round 1 ends at diagnosis; remediation and approval workflows are not implemented here."
+  }
+}

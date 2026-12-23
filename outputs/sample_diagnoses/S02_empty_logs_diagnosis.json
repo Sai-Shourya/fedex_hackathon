@@ -1,0 +1,427 @@
+{
+  "incident_id": "INC-S02",
+  "detection": {
+    "is_incident": true,
+    "classification_status": "confirmed",
+    "failure_class": "data_pipeline_failure",
+    "failure_class_display_name": "Data Pipeline Failure",
+    "failure_class_score": 0.85,
+    "candidate_failure_classes": [
+      {
+        "failure_class": "data_pipeline_failure",
+        "display_name": "Data Pipeline Failure",
+        "raw_score": 3.4,
+        "matched_signals": [
+          "alert_type:pipeline_failure",
+          "pipeline failed"
+        ],
+        "normalized_score": 1.0
+      }
+    ],
+    "severity": "high",
+    "severity_score": 59.0,
+    "severity_breakdown": {
+      "environment": {
+        "value": "production",
+        "points": 20.0
+      },
+      "alert_severity": {
+        "points": 18.0
+      },
+      "metric_breach": {
+        "max_ratio": 3.47,
+        "points": 18.0
+      },
+      "affected_components": {
+        "count": 1,
+        "points": 3.0
+      },
+      "downstream_nodes": {
+        "count": 0,
+        "points": 0.0
+      }
+    },
+    "first_affected_component": "dispatch_etl",
+    "business_impact": "Production component 'dispatch_etl' degraded: Dispatch ETL pipeline failed with stale dashboard",
+    "detection_reasoning": "Confirmed by 2 failure evidence record(s) across metrics, pipeline_execution_history.",
+    "supporting_evidence_ids": [
+      "EV-002",
+      "EV-003"
+    ],
+    "alert_groups": [
+      {
+        "group_id": "GRP-001",
+        "primary_component": "dispatch_etl",
+        "alert_count": 1,
+        "alert_types": [
+          "pipeline_failure"
+        ],
+        "alert_messages": [
+          "Dispatch ETL pipeline failed with stale dashboard"
+        ],
+        "correlation_reason": "Single incoming alert",
+        "is_primary_incident_group": true
+      }
+    ],
+    "multiple_unrelated_alerts_detected": false
+  },
+  "investigation": {
+    "hypotheses": [
+      {
+        "hypothesis_id": "HYP-001",
+        "description": "Pipeline execution failed due to runtime failure, resource exhaustion, or unhandled task error",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-001",
+          "EV-003"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.95,
+        "reasoning": "Supported by 2 evidence record(s) across alert_signal, pipeline_execution_history.",
+        "source_playbook": "data_pipeline_failure"
+      },
+      {
+        "hypothesis_id": "HYP-002",
+        "description": "Upstream dependency failed or did not deliver data on time, starving the pipeline",
+        "status": "supported",
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "contradicting_evidence_ids": [],
+        "score": 0.67,
+        "reasoning": "Supported by 1 evidence record(s) across alert_signal.",
+        "source_playbook": "data_pipeline_failure"
+      },
+      {
+        "hypothesis_id": "HYP-003",
+        "description": "Pipeline exceeded compute capacity, memory limit, or concurrency quota",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "data_pipeline_failure"
+      },
+      {
+        "hypothesis_id": "HYP-004",
+        "description": "Database connectivity or network failure prevented downstream writes",
+        "status": "inconclusive",
+        "evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "score": 0.12,
+        "reasoning": "No retrieved evidence matched the diagnostic signatures for this hypothesis.",
+        "source_playbook": "baseline_check"
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-20T09:05:00Z",
+        "event": "Pipeline run 'dispatch_etl' status=FAILED | exit_code=1 | error=Pipeline execution failed",
+        "component": "dispatch_etl",
+        "source": "pipeline_execution_history",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      },
+      {
+        "timestamp": "2026-12-20T09:14:00Z",
+        "event": "Metric table_freshness_minutes=52.0 (exceeds expected_max=15.0)",
+        "component": "dispatch_etl",
+        "source": "metrics",
+        "evidence_ids": [
+          "EV-002"
+        ]
+      }
+    ],
+    "untimestamped_evidence_ids": [
+      "EV-001"
+    ],
+    "affected_components": [
+      "dispatch_etl"
+    ],
+    "evidence": [
+      {
+        "evidence_id": "EV-001",
+        "source": "alert_signal",
+        "component": "dispatch_etl",
+        "timestamp": null,
+        "description": "Dispatch ETL pipeline failed with stale dashboard",
+        "content": "Dispatch ETL pipeline failed with stale dashboard",
+        "relevance": 1.0,
+        "data_origin": "incident_bundle",
+        "tool_name": "alert_ingestion",
+        "masked_fields": [],
+        "flags": [
+          "input_signal"
+        ],
+        "metadata": {
+          "alert_type": "pipeline_failure",
+          "severity": "high"
+        }
+      },
+      {
+        "evidence_id": "EV-002",
+        "source": "metrics",
+        "component": "dispatch_etl",
+        "timestamp": "2026-12-20T09:14:00Z",
+        "description": "Metric table_freshness_minutes=52.0 (exceeds expected_max=15.0)",
+        "content": "Metric table_freshness_minutes=52.0 (exceeds expected_max=15.0)",
+        "relevance": 0.88,
+        "data_origin": "incident_bundle",
+        "tool_name": "metrics_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "metric_name": "table_freshness_minutes",
+          "value": 52.0,
+          "expected_max": 15.0,
+          "expected_min": null,
+          "breached": true,
+          "breach_ratio": 3.47
+        }
+      },
+      {
+        "evidence_id": "EV-003",
+        "source": "pipeline_execution_history",
+        "component": "dispatch_etl",
+        "timestamp": "2026-12-20T09:05:00Z",
+        "description": "Pipeline run 'dispatch_etl' status=FAILED | exit_code=1 | error=Pipeline execution failed",
+        "content": "Pipeline run 'dispatch_etl' status=FAILED | exit_code=1 | error=Pipeline execution failed",
+        "relevance": 0.92,
+        "data_origin": "incident_bundle",
+        "tool_name": "pipeline_reader",
+        "masked_fields": [],
+        "flags": [],
+        "metadata": {
+          "status": "FAILED",
+          "failed": true,
+          "exit_code": 1,
+          "run_id": null
+        }
+      }
+    ],
+    "dependency_analysis": {
+      "upstream_dependencies": {
+        "dispatch_etl": []
+      },
+      "downstream_dependencies": {
+        "dispatch_etl": []
+      },
+      "affected_components": [
+        "dispatch_etl"
+      ],
+      "first_affected_component": "dispatch_etl",
+      "propagation_order": [
+        "dispatch_etl"
+      ],
+      "cycles_detected": [],
+      "has_cycle": false,
+      "isolated_components": [
+        "dispatch_etl"
+      ]
+    },
+    "contradictions": [],
+    "duplicate_evidence_skipped": 2,
+    "prompt_injections_flagged": 0,
+    "secrets_masked_count": 0,
+    "playbook_used": "data_pipeline_failure",
+    "missing_sources": [
+      "logs"
+    ],
+    "trace": [
+      {
+        "iteration": 1,
+        "stage": "evidence_collection",
+        "action": "Queried read-only adapters: log_reader, metrics_reader, pipeline_reader, config_reader, metadata_reader, incident_history_reader (3 total records, 0 newly added)",
+        "tool_name": "log_reader,metrics_reader,pipeline_reader,config_reader,metadata_reader,incident_history_reader",
+        "reason": "Initial investigation using playbook 'data_pipeline_failure' (8 sources)",
+        "new_evidence_count": 3,
+        "evidence_ids": [
+          "EV-001",
+          "EV-002",
+          "EV-003"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "dependency_tracing",
+        "action": "Traced graph: first_affected=dispatch_etl, affected=1",
+        "tool_name": "dependency_tracer",
+        "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "timeline_reconstruction",
+        "action": "Built timeline with 2 timestamped event(s); preserved 1 untimestamped record(s)",
+        "tool_name": "timeline_builder",
+        "reason": "Establish causal ordering without fabricating missing timestamps",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 1,
+        "stage": "hypothesis_evaluation",
+        "action": "Evaluated 4 hypotheses: 2 supported, 2 inconclusive, 0 unverified, 0 rejected; 0 contradiction(s)",
+        "tool_name": "hypothesis_engine",
+        "reason": "Evaluate playbook 'data_pipeline_failure' hypotheses and cross-source contradictions",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001",
+          "EV-003",
+          "EV-001"
+        ],
+        "hypothesis_changed": true,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "evidence_collection",
+        "action": "Queried read-only adapters: config_reader, git_reader, metadata_reader, incident_history_reader (3 total records, 0 newly added)",
+        "tool_name": "config_reader,git_reader,metadata_reader,incident_history_reader",
+        "reason": "Confidence is 0.67 (medium); expanding investigation to additional sources: git_commits, configuration, change_history, source_data, pipeline_metadata, past_incidents",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "dependency_tracing",
+        "action": "Traced graph: first_affected=dispatch_etl, affected=1",
+        "tool_name": "dependency_tracer",
+        "reason": "Identify upstream root component and downstream blast radius without infinite loops",
+        "new_evidence_count": 0,
+        "evidence_ids": [],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "timeline_reconstruction",
+        "action": "Built timeline with 2 timestamped event(s); preserved 1 untimestamped record(s)",
+        "tool_name": "timeline_builder",
+        "reason": "Establish causal ordering without fabricating missing timestamps",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      },
+      {
+        "iteration": 2,
+        "stage": "hypothesis_evaluation",
+        "action": "Evaluated 4 hypotheses: 2 supported, 2 inconclusive, 0 unverified, 0 rejected; 0 contradiction(s)",
+        "tool_name": "hypothesis_engine",
+        "reason": "Evaluate playbook 'data_pipeline_failure' hypotheses and cross-source contradictions",
+        "new_evidence_count": 0,
+        "evidence_ids": [
+          "EV-001",
+          "EV-003",
+          "EV-001"
+        ],
+        "hypothesis_changed": false,
+        "timestamp": "2026-12-21T10:49:16Z"
+      }
+    ]
+  },
+  "diagnosis": {
+    "symptom": "Dispatch ETL pipeline failed with stale dashboard",
+    "immediate_failure": "Pipeline failure observed on 'dispatch_etl': Pipeline run 'dispatch_etl' status=FAILED | exit_code=1 | error=Pipeline execution failed",
+    "root_cause": "Pipeline execution failed due to runtime failure, resource exhaustion, or unhandled task error",
+    "downstream_consequences": [],
+    "causal_chain": [
+      "Pipeline execution failed due to runtime failure, resource exhaustion, or unhandled task error",
+      "Pipeline failure observed on 'dispatch_etl': Pipeline run 'dispatch_etl' status=FAILED | exit_code=1 | error=Pipeline execution failed",
+      "Observed symptom on 'dispatch_etl': Dispatch ETL pipeline failed with stale dashboard"
+    ],
+    "confidence": {
+      "score": 0.67,
+      "level": "medium",
+      "explanation": "3 evidence record(s) across 3 source(s) support the diagnosis; missing telemetry (logs, change_history_or_git_commits, configurations) limits certainty.",
+      "factors": {
+        "evidence_count": 3,
+        "source_diversity": 3,
+        "supported_hypotheses": 2,
+        "inconclusive_hypotheses": 2,
+        "contradictions": 0,
+        "missing_evidence_count": 3,
+        "used_fallback_class": false,
+        "penalties": {
+          "missing_evidence": -0.18
+        }
+      }
+    },
+    "evidence_ids": [
+      "EV-001",
+      "EV-003"
+    ],
+    "claim_evidence": {
+      "symptom": [
+        "EV-001"
+      ],
+      "immediate_failure": [
+        "EV-001",
+        "EV-003"
+      ],
+      "root_cause": [
+        "EV-001",
+        "EV-003"
+      ],
+      "causal_chain": [
+        "EV-001",
+        "EV-003"
+      ]
+    },
+    "missing_evidence": [
+      "logs",
+      "change_history_or_git_commits",
+      "configurations"
+    ],
+    "uncertainties": [
+      "1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates."
+    ],
+    "validation_passed": true,
+    "validation_warnings": []
+  },
+  "execution_metadata": {
+    "tools_called": [
+      "log_reader",
+      "metrics_reader",
+      "pipeline_reader",
+      "config_reader",
+      "git_reader",
+      "metadata_reader",
+      "incident_history_reader"
+    ],
+    "investigation_iterations": 2,
+    "execution_time_seconds": 0.002,
+    "model_name": "deterministic-engine-v1",
+    "llm_mode": "deterministic_fallback",
+    "prompt_version": "r1-v1.0.0",
+    "random_seed": 42,
+    "token_usage": null,
+    "read_only_enforced": true,
+    "data_origins_used": [
+      "incident_bundle"
+    ],
+    "timestamp": "2026-12-21T10:49:16Z"
+  },
+  "human_readable_report": "# Incident Diagnosis Report — INC-S02\n\n## 1. Detection Summary\n- **Status:** Confirmed\n- **Confirmed Incident:** Yes\n- **Failure Class:** Data Pipeline Failure (`data_pipeline_failure`)\n- **Severity:** HIGH (score: 59.0/100)\n- **First Affected Component:** `dispatch_etl`\n- **Business Impact:** Production component 'dispatch_etl' degraded: Dispatch ETL pipeline failed with stale dashboard\n- **Reasoning:** Confirmed by 2 failure evidence record(s) across metrics, pipeline_execution_history.\n\n## 2. Root Cause Diagnosis\n- **Observed Symptom:** Dispatch ETL pipeline failed with stale dashboard\n- **Immediate Failure:** Pipeline failure observed on 'dispatch_etl': Pipeline run 'dispatch_etl' status=FAILED | exit_code=1 | error=Pipeline execution failed\n- **Root Cause:** Pipeline execution failed due to runtime failure, resource exhaustion, or unhandled task error\n- **Confidence:** MEDIUM (0.67) — 3 evidence record(s) across 3 source(s) support the diagnosis; missing telemetry (logs, change_history_or_git_commits, configurations) limits certainty.\n- **Supporting Evidence IDs:** EV-001, EV-003\n\n### Causal Chain\n1. Pipeline execution failed due to runtime failure, resource exhaustion, or unhandled task error\n2. Pipeline failure observed on 'dispatch_etl': Pipeline run 'dispatch_etl' status=FAILED | exit_code=1 | error=Pipeline execution failed\n3. Observed symptom on 'dispatch_etl': Dispatch ETL pipeline failed with stale dashboard\n\n### Missing Evidence\n- logs\n- change_history_or_git_commits\n- configurations\n\n### Uncertainties & Advisories\n- 1 evidence record(s) lacked timestamps and were excluded from chronological ordering without fabricating dates.\n\n## 3. Hypotheses Evaluated\n- **HYP-001 [SUPPORTED]** (0.95): Pipeline execution failed due to runtime failure, resource exhaustion, or unhandled task error — Evidence: EV-001, EV-003\n- **HYP-002 [SUPPORTED]** (0.67): Upstream dependency failed or did not deliver data on time, starving the pipeline — Evidence: EV-001\n- **HYP-003 [INCONCLUSIVE]** (0.12): Pipeline exceeded compute capacity, memory limit, or concurrency quota — Evidence: none\n- **HYP-004 [INCONCLUSIVE]** (0.12): Database connectivity or network failure prevented downstream writes — Evidence: none\n\n## 4. Reconstructed Timeline\n- `2026-12-20T09:05:00Z` — **dispatch_etl** (pipeline_execution_history): Pipeline run 'dispatch_etl' status=FAILED | exit_code=1 | error=Pipeline execution failed [EV-003]\n- `2026-12-20T09:14:00Z` — **dispatch_etl** (metrics): Metric table_freshness_minutes=52.0 (exceeds expected_max=15.0) [EV-002]\n\n*Untimestamped evidence preserved without fabricated timestamps:* EV-001\n\n## 5. Execution Metadata\n- **Tools Called:** log_reader, metrics_reader, pipeline_reader, config_reader, git_reader, metadata_reader, incident_history_reader\n- **Investigation Iterations:** 2\n- **Execution Time:** 0.0020s\n- **Model / Mode:** `deterministic-engine-v1` (`deterministic_fallback`)\n- **Read-Only Enforced:** Yes\n- **Prompt / Config Version:** `r1-v1.0.0`\n\n> **Round 1 Scope Notice:** This report ends at diagnosis. It does not propose or apply remediation and does not implement an approval workflow.",
+  "round2_hooks": {
+    "remediation_ready": false,
+    "approval_required": false,
+    "status": "round_1_diagnosis_only",
+    "note": "Round 1 ends at diagnosis; remediation and approval workflows are not implemented here."
+  }
+}

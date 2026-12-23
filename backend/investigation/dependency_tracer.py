@@ -42,6 +42,8 @@ class DependencyTracer:
         # 2. Identify components with direct failure/error evidence
         failing_scores: dict[str, tuple[float, float]] = {}  # comp -> (severity_rank, earliest_ts_epoch)
         for ev in evidence:
+            if "prompt_injection_detected" in ev.flags:
+                continue
             comp = ev.component
             if not comp or comp == "unknown":
                 continue
@@ -147,7 +149,7 @@ class DependencyTracer:
     @staticmethod
     def _evidence_indicates_failure(ev: EvidenceRecord) -> bool:
         if ev.source == "error_logs":
-            return True
+            return str(ev.metadata.get("level", "ERROR")).upper() in {"ERROR", "FATAL", "CRITICAL"}
         if ev.source == "pipeline_execution_history" and ev.metadata.get("failed"):
             return True
         if ev.source == "metrics" and ev.metadata.get("breached"):

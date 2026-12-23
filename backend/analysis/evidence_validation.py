@@ -33,6 +33,18 @@ class EvidenceValidator:
         for eid in diagnosis.evidence_ids:
             if eid not in valid_ids:
                 invalid_ids.append(eid)
+        for claim, ids in diagnosis.claim_evidence.items():
+            if not ids:
+                warnings.append(f"Diagnosis claim '{claim}' has no evidence citation.")
+            for eid in ids:
+                if eid not in valid_ids:
+                    invalid_ids.append(eid)
+        required_claims = {"symptom", "immediate_failure", "root_cause"}
+        if diagnosis.causal_chain:
+            required_claims.add("causal_chain")
+        missing_claims = required_claims - set(diagnosis.claim_evidence)
+        for claim in sorted(missing_claims):
+            warnings.append(f"Diagnosis claim '{claim}' has no citation mapping.")
 
         # 2. Check evidence references in detection, hypotheses, timeline, contradictions
         for eid in detection.supporting_evidence_ids:
@@ -62,8 +74,14 @@ class EvidenceValidator:
             diagnosis.immediate_failure,
             diagnosis.root_cause,
             *diagnosis.causal_chain,
+            *diagnosis.downstream_consequences,
+            *diagnosis.uncertainties,
+            detection.business_impact,
+            detection.detection_reasoning,
+            *(message for group in detection.alert_groups for message in group.alert_messages),
             *(ev.content for ev in investigation.evidence),
             *(ev.description for ev in investigation.evidence),
+            *(str(ev.metadata) for ev in investigation.evidence),
         ]
         for text in fields_to_check:
             if secret_masker.has_unmasked_secret(text):
@@ -83,7 +101,8 @@ class EvidenceValidator:
                 "instructions and were treated strictly as untrusted data."
             )
 
-        passed = not invalid_ids and not secret_leak
+        uncited_claim = bool(missing_claims) or any(not ids for ids in diagnosis.claim_evidence.values())
+        passed = not invalid_ids and not secret_leak and not uncited_claim
         return EvidenceValidationReport(
             passed=passed,
             warnings=warnings,

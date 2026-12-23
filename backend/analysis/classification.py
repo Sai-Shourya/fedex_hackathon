@@ -8,6 +8,8 @@ from typing import Any
 from backend.investigation.playbook_manager import PlaybookManager, playbook_manager
 from backend.schemas.evidence_schema import EvidenceRecord
 from backend.schemas.incident_schema import IncidentBundle
+from backend.security.secret_masker import secret_masker
+from backend.security.input_sanitizer import input_sanitizer
 
 
 @dataclass
@@ -31,7 +33,13 @@ class FailureClassifier:
 
     def classify(self, bundle: IncidentBundle, evidence: list[EvidenceRecord]) -> ClassificationOutcome:
         # Weight alert text, error logs/runs, and contextual sources differently
-        alert_text = " ".join(f"{a.type} {a.message}" for a in bundle.all_alerts()).lower()
+        safe_alert_parts = []
+        for alert in bundle.all_alerts():
+            safe_message = secret_masker.mask_text(alert.message).masked_text
+            if input_sanitizer.sanitize(safe_message).prompt_injection_detected:
+                safe_message = ""
+            safe_alert_parts.append(f"{alert.type} {safe_message}")
+        alert_text = " ".join(safe_alert_parts).lower()
         alert_types = {a.type.lower() for a in bundle.all_alerts()}
 
         high_signal_text = " ".join(

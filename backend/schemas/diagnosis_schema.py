@@ -84,6 +84,7 @@ class RootCauseDiagnosis(BaseModel):
     causal_chain: list[str] = Field(default_factory=list)
     confidence: ConfidenceAssessment
     evidence_ids: list[str] = Field(default_factory=list)
+    claim_evidence: dict[str, list[str]] = Field(default_factory=dict)
     missing_evidence: list[str] = Field(default_factory=list)
     uncertainties: list[str] = Field(default_factory=list)
     validation_passed: bool = True
@@ -113,9 +114,9 @@ class Round2Hooks(BaseModel):
     """
 
     remediation_ready: bool = False
-    approval_required: bool = True
+    approval_required: bool = False
     status: str = "round_1_diagnosis_only"
-    note: str = "Automated remediation and human-approval workflows are deferred to Round 2."
+    note: str = "Round 1 ends at diagnosis; remediation and approval workflows are not implemented here."
 
 
 class DiagnosisOutput(BaseModel):
