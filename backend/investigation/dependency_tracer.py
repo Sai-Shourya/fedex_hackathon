@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from collections import deque
 
-from backend.schemas.evidence_schema import DependencyAnalysis, EvidenceRecord
-from backend.schemas.incident_schema import IncidentBundle
-from backend.utils.time_utils import parse_timestamp
+from backend.config import parse_timestamp
+from backend.schemas import DependencyAnalysis, EvidenceRecord, IncidentBundle
 
 
 class DependencyTracer:

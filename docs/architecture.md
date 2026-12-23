@@ -32,15 +32,15 @@ flowchart TD
 
 | Layer | Path | Responsibility |
 | --- | --- | --- |
-| Schemas | `backend/schemas/` | Strict Pydantic v2 input, evidence, hypothesis, trace, and diagnosis contracts |
-| Security | `backend/security/` | Secret/PII masking (`secret_masker.py`) and prompt-injection detection (`input_sanitizer.py`) |
-| Tools | `backend/tools/` | Strictly read-only adapters (`READ_ONLY = True`) covering all 11 evidence sources |
+| Schemas | `backend/schemas.py` | Strict Pydantic v2 input, evidence, hypothesis, trace, and diagnosis contracts |
+| Security | `backend/security.py` | Secret/PII masking and prompt-injection detection |
+| Tools | `backend/tools.py` | Strictly read-only adapters (`READ_ONLY = True`) covering all 11 evidence sources |
 | Investigation Engine | `backend/investigation/` | Reusable playbook manager, evidence collector, deduplicator, cycle-safe dependency tracer, timeline builder, hypothesis engine |
-| Analysis | `backend/analysis/` | Failure-class scoring, severity rules engine, alert correlator, calibrated confidence calculator, post-diagnosis evidence validator |
+| Analysis | `backend/analysis.py` and `backend/validation.py` | Failure-class scoring, severity rules engine, alert correlator, calibrated confidence calculator, post-diagnosis evidence validator |
 | Agents | `backend/agents/` | `DetectionAgent`, `InvestigationAgent`, `DiagnosisAgent`, and `IncidentOrchestrator` |
-| LLM Adapter | `backend/llm/provider.py` | Optional modular Gemini / OpenAI / Anthropic integration with deterministic fallback |
+| LLM Adapter | `backend/llm.py` | Optional modular Gemini / OpenAI / Anthropic integration with deterministic fallback |
 | Database | `backend/db/` | SQLAlchemy 2.x ORM with native PostgreSQL `JSONB` columns (plus safe in-memory fallback if DB daemon is offline during local tests) |
-| API | `backend/api/routes/` | FastAPI REST endpoints for upload, investigation, diagnosis, reports, traces, samples, playbooks, and health |
+| API | `backend/routes.py` | FastAPI REST endpoints for upload, investigation, diagnosis, reports, traces, samples, playbooks, and health |
 | Frontend | `frontend/src/` | React + JavaScript (Vite + Tailwind CSS) incident-management dashboard |
 
 ## PostgreSQL Schema Design

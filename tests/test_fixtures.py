@@ -9,8 +9,8 @@ import pytest
 from pydantic import ValidationError
 
 from backend.agents.orchestrator import incident_orchestrator
-from backend.schemas.diagnosis_schema import DiagnosisOutput
-from backend.schemas.incident_schema import IncidentBundle
+from backend.schemas import DiagnosisOutput
+from backend.schemas import IncidentBundle
 
 TEST_DATA = Path(__file__).parent / "test_data"
 NORMAL_FILES = sorted((TEST_DATA / "normal").glob("*.json"))

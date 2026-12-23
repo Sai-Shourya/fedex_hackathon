@@ -5,6 +5,14 @@ app:
   prompt_version: "r1-v1.0.0"
 
 investigation:
+  follow_up_confidence: 0.72
+  follow_up_sources:
+    - git_commits
+    - configuration
+    - change_history
+    - source_data
+    - pipeline_metadata
+    - past_incidents
   max_iterations: 3
   max_execution_seconds: 30
   enable_local_adapter_fixtures: true

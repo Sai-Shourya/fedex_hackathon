@@ -17,8 +17,8 @@ A strictly **read-only**, evidence-grounded, multi-agent AI platform that detect
 - **Cycle-Safe Dependency Tracing & Root-Component Isolation:** Detects directed cycles without infinite loops (`S14`) and shifts diagnosis from the alerted downstream dashboard to the earliest failing upstream component.
 - **Strict Evidence Grounding & Honest Uncertainty:** Every claim cites actual retrieved `EV-XXX` IDs, verified post-diagnosis by `EvidenceValidator`. Contradictions (`S04`), missing logs/metrics (`S02`/`S03`), untimestamped records (`S11`), duplicate evidence (`S13`), and competing hypotheses (`S15`) are surfaced transparently.
 - **Security Controls Built-In:**
-  - Secret & PII masking (`backend/security/secret_masker.py`) before storage, display, or LLM calls (`S09`).
-  - Prompt-injection detection & untrusted-data delimiting (`backend/security/input_sanitizer.py`) (`S08`).
+  - Secret & PII masking (`backend/security.py`) before storage, display, or LLM calls (`S09`).
+  - Prompt-injection detection & untrusted-data delimiting (`backend/security.py`) (`S08`).
   - Enforced read-only tool contract (`READ_ONLY = True`) verified by automated tests.
 - **PostgreSQL Persistence (Native `JSONB`):** SQLAlchemy 2.x + `psycopg` v3 connecting to PostgreSQL (with transparent in-memory fallback if Postgres is offline during standalone local dev/tests).
 - **Modular Optional LLM Support:** Supports Gemini, OpenAI, or Anthropic via environment variables; runs cleanly in transparently labelled deterministic mode (`deterministic-engine-v1`) when no API key is configured.
@@ -31,7 +31,7 @@ A strictly **read-only**, evidence-grounded, multi-agent AI platform that detect
 - **Backend:** Python 3.12, FastAPI, Pydantic v2, PyYAML, SQLAlchemy 2.x, `psycopg[binary]` v3, HTTPX
 - **Database:** PostgreSQL 16 (native `JSONB` storage for incident bundles, diagnoses, traces, and flags)
 - **Frontend:** React 18, **JavaScript (`.jsx`/`.js`)**, Vite, Tailwind CSS, Recharts, Lucide Icons
-- **Testing:** Pytest + FastAPI `TestClient` (43 tests including all 25 JSON fixtures)
+- **Testing:** Pytest + FastAPI `TestClient` (45 tests including all 25 JSON fixtures)
 - **Deployment:** Docker & Docker Compose (PostgreSQL + Backend + Nginx Frontend)
 
 ---
@@ -50,6 +50,39 @@ A strictly **read-only**, evidence-grounded, multi-agent AI platform that detect
 10. `unknown_fallback` — Generic fallback investigation strategy for unfamiliar errors
 
 ---
+
+## Follow one incident through the backend
+
+Start with [orchestrator.py](backend/agents/orchestrator.py). Search for `def run(`. This function coordinates the three agents.
+
+1. **Detect.** [detection_agent.py](backend/agents/detection_agent.py) decides whether the alert needs investigation. [analysis.py](backend/analysis.py) compares the alert and evidence with the playbooks. A weak match triggers a general investigation.
+2. **Investigate.** [investigation_agent.py](backend/agents/investigation_agent.py) reads evidence, traces dependencies and checks possible explanations. The readers live in [tools.py](backend/tools.py).
+3. **Diagnose.** [diagnosis_agent.py](backend/agents/diagnosis_agent.py) explains the likely cause and what is still unknown. If more evidence could help, the orchestrator can request another pass. The report and JSON share the same result.
+
+### Try an unfamiliar incident
+
+Paste this example into the dashboard. Change the alert or add logs and compare the evidence and confidence. The ID identifies the record. It never selects an answer.
+
+```json
+{
+  "incident_id": "demo-reading",
+  "alert": {
+    "type": "irregular_reading",
+    "component": "sensor",
+    "message": "Readings have stopped changing"
+  }
+}
+```
+
+[schemas.py](backend/schemas.py) defines the input. Use one alert or a nonempty alerts list. Extra fields are preserved, but the agent can only interpret evidence it knows how to read. [security.py](backend/security.py) masks sensitive text and flags suspicious instructions in evidence.
+
+### Change the rules
+
+- [failure_classes.yaml](config/failure_classes.yaml) lists the clues for each class and the points for matching them. To add a class, add a playbook with a new ID, alert types, general keywords, evidence sources and hypotheses. Keep incident IDs and expected answers out of these rules.
+- [severity_rules.yaml](config/severity_rules.yaml) controls how impact affects severity.
+- [settings.yaml](config/settings.yaml) lists the extra sources to check when confidence is low or evidence conflicts.
+
+Restart the backend after changing YAML. To add a dashboard sample, put a JSON file in a category folder under `tests/test_data/` and refresh the page.
 
 ## Project Structure
 
@@ -71,20 +104,13 @@ A strictly **read-only**, evidence-grounded, multi-agent AI platform that detect
 │   ├── metadata/
 │   └── past_incidents/
 ├── backend/
-│   ├── main.py
-│   ├── api/
-│   │   ├── dependencies.py
-│   │   └── routes/ (incident_routes.py, investigation_routes.py, diagnosis_routes.py)
-│   ├── agents/ (detection_agent.py, investigation_agent.py, diagnosis_agent.py, orchestrator.py)
-│   ├── db/ (database.py, models.py, repository.py)
-│   ├── investigation/ (playbook_manager.py, evidence_collector.py, dependency_tracer.py, timeline_builder.py, hypothesis_engine.py)
-│   ├── tools/ (base_tool.py, log_reader.py, metrics_reader.py, metadata_reader.py, pipeline_reader.py, config_reader.py, git_reader.py, incident_history_reader.py)
-│   ├── analysis/ (classification.py, severity.py, confidence.py, correlation.py, evidence_validation.py)
-│   ├── llm/ (provider.py)
-│   ├── schemas/ (incident_schema.py, evidence_schema.py, diagnosis_schema.py)
-│   ├── services/ (incident_service.py, investigation_service.py, diagnosis_service.py)
-│   ├── security/ (secret_masker.py, input_sanitizer.py)
-│   └── utils/ (logger.py, time_utils.py)
+│   ├── main.py, routes.py, samples.py
+│   ├── agents/ (orchestrator and three agents)
+│   ├── analysis.py, validation.py
+│   ├── investigation/ (playbooks, evidence, dependencies, hypotheses)
+│   ├── tools.py, llm.py, security.py
+│   ├── schemas.py, config.py
+│   └── db/ (database.py, repository.py)
 ├── frontend/
 │   ├── Dockerfile
 │   ├── nginx.conf

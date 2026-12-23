@@ -7,9 +7,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.api.routes import diagnosis_routes, incident_routes, investigation_routes
+from backend.config import get_logger, get_settings
 from backend.db.database import init_db
-from backend.utils.logger import get_logger, get_settings
+from backend.routes import router
 
 logger = get_logger(__name__)
 
@@ -45,9 +45,7 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    app.include_router(incident_routes.router)
-    app.include_router(investigation_routes.router)
-    app.include_router(diagnosis_routes.router)
+    app.include_router(router)
 
     @app.get("/")
     def root() -> dict[str, object]:

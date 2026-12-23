@@ -6,7 +6,7 @@ from backend.agents.detection_agent import detection_agent
 from backend.agents.investigation_agent import investigation_agent
 from backend.investigation.dependency_tracer import dependency_tracer
 from backend.investigation.playbook_manager import Playbook, playbook_manager
-from backend.schemas.incident_schema import IncidentBundle
+from backend.schemas import IncidentBundle
 
 
 def test_cyclic_dependency_safe_traversal() -> None:

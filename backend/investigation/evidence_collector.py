@@ -5,19 +5,19 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass, field
 
-from backend.schemas.evidence_schema import EvidenceRecord
-from backend.schemas.incident_schema import IncidentBundle
-from backend.security.input_sanitizer import input_sanitizer
-from backend.security.secret_masker import secret_masker
-from backend.tools.base_tool import ReadOnlyEvidenceTool
-from backend.tools.config_reader import ConfigReaderTool
-from backend.tools.git_reader import GitReaderTool
-from backend.tools.incident_history_reader import IncidentHistoryReaderTool
-from backend.tools.log_reader import LogReaderTool
-from backend.tools.metadata_reader import MetadataReaderTool
-from backend.tools.metrics_reader import MetricsReaderTool
-from backend.tools.pipeline_reader import PipelineReaderTool
-from backend.utils.time_utils import format_utc_iso, parse_timestamp
+from backend.config import format_utc_iso, parse_timestamp
+from backend.schemas import EvidenceRecord, IncidentBundle, TimelineEvent
+from backend.security import input_sanitizer, secret_masker
+from backend.tools import (
+    ConfigReaderTool,
+    GitReaderTool,
+    IncidentHistoryReaderTool,
+    LogReaderTool,
+    MetadataReaderTool,
+    MetricsReaderTool,
+    PipelineReaderTool,
+    ReadOnlyEvidenceTool,
+)
 
 
 ALL_EXPECTED_SOURCES: tuple[str, ...] = (
@@ -220,3 +220,40 @@ class EvidenceCollector:
 
 
 evidence_collector = EvidenceCollector()
+
+
+class TimelineBuilder:
+    """Reconstructs incident timeline without inventing missing timestamps."""
+
+    def build(self, evidence: list[EvidenceRecord]) -> tuple[list[TimelineEvent], list[str]]:
+        timestamped: list[tuple[float, EvidenceRecord]] = []
+        untimestamped_ids: list[str] = []
+
+        for ev in evidence:
+            if not ev.timestamp:
+                untimestamped_ids.append(ev.evidence_id)
+                continue
+            parsed = parse_timestamp(ev.timestamp)
+            if parsed is None:
+                untimestamped_ids.append(ev.evidence_id)
+                continue
+            timestamped.append((parsed.timestamp(), ev))
+
+        # Sort chronologically, tie-break by evidence ID for determinism
+        timestamped.sort(key=lambda pair: (pair[0], pair[1].evidence_id))
+
+        events: list[TimelineEvent] = []
+        for _, ev in timestamped:
+            events.append(
+                TimelineEvent(
+                    timestamp=ev.timestamp or "",
+                    event=ev.description,
+                    component=ev.component,
+                    source=ev.source,
+                    evidence_ids=[ev.evidence_id],
+                )
+            )
+        return events, untimestamped_ids
+
+
+timeline_builder = TimelineBuilder()

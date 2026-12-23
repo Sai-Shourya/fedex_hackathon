@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from backend.agents.orchestrator import incident_orchestrator
-from backend.analysis.evidence_validation import evidence_validator
-from backend.schemas.diagnosis_schema import DiagnosisOutput
-from backend.schemas.incident_schema import IncidentBundle
+from backend.validation import evidence_validator
+from backend.schemas import DiagnosisOutput
+from backend.schemas import IncidentBundle
 
 
 def test_diagnosis_distinguishes_symptom_and_root_cause() -> None:

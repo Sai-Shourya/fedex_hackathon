@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from backend.agents.detection_agent import detection_agent
-from backend.schemas.incident_schema import IncidentBundle
+from backend.schemas import IncidentBundle
 
 
 def test_detect_confirmed_schema_incident() -> None:

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from backend.utils.logger import load_yaml_config
+from backend.config import load_yaml_config
 
 
 @dataclass
@@ -31,26 +31,10 @@ class Playbook:
     fallback_eligible: bool = True
 
     def to_dict(self) -> dict[str, Any]:
-        return {
-            "id": self.id,
-            "display_name": self.display_name,
-            "description": self.description,
-            "keywords": self.keywords,
-            "alert_types": self.alert_types,
-            "relevant_evidence_sources": self.relevant_evidence_sources,
-            "initial_checks": self.initial_checks,
-            "dependency_checks": self.dependency_checks,
-            "hypothesis_templates": [
-                {
-                    "id_suffix": h.id_suffix,
-                    "description": h.description,
-                    "evidence_signals": h.evidence_signals,
-                    "expected_sources": h.expected_sources,
-                    "priority": h.priority,
-                }
-                for h in self.hypothesis_templates
-            ],
-        }
+        # Keep the internal fallback flag out of the public API.
+        data = asdict(self)
+        del data["fallback_eligible"]
+        return data
 
 
 class PlaybookManager:
@@ -62,6 +46,7 @@ class PlaybookManager:
 
     def _load(self, config_filename: str) -> None:
         raw = load_yaml_config(config_filename)
+        self.scoring = raw.get("classification")
         for entry in raw.get("playbooks", []):
             templates = [
                 HypothesisTemplate(

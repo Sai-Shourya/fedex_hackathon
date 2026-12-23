@@ -11,15 +11,14 @@ import time
 from backend.agents.detection_agent import detection_agent
 from backend.agents.diagnosis_agent import diagnosis_agent
 from backend.agents.investigation_agent import investigation_agent
-from backend.schemas.diagnosis_schema import (
+from backend.config import get_logger, get_settings, utc_now_iso
+from backend.schemas import (
     DiagnosisOutput,
     ExecutionMetadata,
+    IncidentBundle,
     InvestigationResult,
     Round2Hooks,
 )
-from backend.schemas.incident_schema import IncidentBundle
-from backend.utils.logger import get_logger, get_settings
-from backend.utils.time_utils import utc_now_iso
 
 logger = get_logger(__name__)
 
@@ -55,20 +54,16 @@ def build_human_readable_report(output: DiagnosisOutput) -> str:
     for idx, step in enumerate(diag.causal_chain, start=1):
         lines.append(f"{idx}. {step}")
 
-    if diag.downstream_consequences:
-        lines.extend(["", "### Downstream Consequences"])
-        for item in diag.downstream_consequences:
-            lines.append(f"- {item}")
-
-    if diag.missing_evidence:
-        lines.extend(["", "### Missing Evidence"])
-        for item in diag.missing_evidence:
-            lines.append(f"- {item}")
-
-    if diag.uncertainties:
-        lines.extend(["", "### Uncertainties & Advisories"])
-        for item in diag.uncertainties:
-            lines.append(f"- {item}")
+    sections = [
+        ("Downstream Consequences", diag.downstream_consequences),
+        ("Missing Evidence", diag.missing_evidence),
+        ("Uncertainties & Advisories", diag.uncertainties),
+    ]
+    for title, items in sections:
+        if items:
+            lines.extend(["", f"### {title}"])
+            for item in items:
+                lines.append(f"- {item}")
 
     lines.extend(["", "## 3. Hypotheses Evaluated"])
     for hyp in inv.hypotheses:
@@ -110,59 +105,28 @@ class IncidentOrchestrator:
 
     def run(self, bundle: IncidentBundle) -> DiagnosisOutput:
         start_time = time.perf_counter()
-        all_tools: list[str] = []
+        # 1. Detect the incident. Reuse the evidence already collected here.
+        detection, initial, tools = detection_agent.detect(bundle)
+        all_tools = list(tools)
+        investigation = InvestigationResult(
+            evidence=initial.evidence,
+            duplicate_evidence_skipped=initial.duplicate_skipped,
+            prompt_injections_flagged=initial.prompt_injections_flagged,
+            secrets_masked_count=initial.secrets_masked_count,
+            missing_sources=initial.missing_sources,
+        )
 
-        # Stage 1: Observe & Detect
-        detection, initial_col, det_tools = detection_agent.detect(bundle)
-        all_tools.extend(det_tools)
-
-        # Stage 2: Investigate + Stage 3: Diagnose with controlled follow-up loop
-        max_iters = max(1, int(self.settings.max_investigation_iterations))
-        max_seconds = max(1.0, float(self.settings.max_investigation_seconds))
-
-        investigation: InvestigationResult | None = None
-        diagnosis = None
-        llm_res = None
-        iteration = 0
-        fetched_all_sources = False
-
-        while iteration < max_iters:
-            iteration += 1
-            elapsed = time.perf_counter() - start_time
-            if iteration > 1 and elapsed >= max_seconds:
-                logger.info(
-                    "Investigation loop stopped due to time guardrail",
-                    extra={"extra_fields": {"incident_id": bundle.incident_id, "elapsed": round(elapsed, 2)}},
-                )
-                break
-
-            extra_sources = None
-            loop_reason = None
-            if iteration > 1 and investigation is not None and diagnosis is not None:
-                should_loop, extra_sources, loop_reason = diagnosis_agent.suggest_additional_sources(
-                    investigation, diagnosis, fetched_all_sources
-                )
-                if not should_loop:
-                    iteration -= 1  # No additional iteration actually executed
-                    break
-                fetched_all_sources = True
-
-            # Seed iteration 1 with already-collected initial evidence and its security/dedup counters
-            seeded_result = investigation
-            if iteration == 1:
-                seeded_result = InvestigationResult(
-                    evidence=initial_col.evidence,
-                    duplicate_evidence_skipped=initial_col.duplicate_skipped,
-                    prompt_injections_flagged=initial_col.prompt_injections_flagged,
-                    secrets_masked_count=initial_col.secrets_masked_count,
-                    missing_sources=initial_col.missing_sources,
-                )
-
+        # 2. Investigate and diagnose. A follow-up reuses the previous result.
+        max_iters = max(1, self.settings.max_investigation_iterations)
+        max_seconds = max(1.0, self.settings.max_investigation_seconds)
+        extra_sources = None
+        loop_reason = None
+        for iteration in range(1, max_iters + 1):
             investigation, inv_tools = investigation_agent.investigate(
                 bundle=bundle,
                 detection=detection,
                 iteration=iteration,
-                existing_result=seeded_result,
+                existing_result=investigation,
                 requested_extra_sources=extra_sources,
                 loop_reason=loop_reason,
             )
@@ -175,19 +139,21 @@ class IncidentOrchestrator:
             # Stage 3: Diagnose & validate evidence grounding
             diagnosis, llm_res = diagnosis_agent.diagnose(bundle, detection, investigation)
 
-            # Early exit if false alarm / insufficient telemetry (nothing to gain from extra loop)
+            # Stop when another pass cannot bring in new evidence.
             if detection.classification_status in {"false_alarm", "insufficient_information"}:
                 break
-            if iteration >= max_iters or fetched_all_sources:
+            if iteration == max_iters or extra_sources:
                 break
-            # Check if follow-up is even needed before looping again
-            should_loop, _, _ = diagnosis_agent.suggest_additional_sources(
-                investigation, diagnosis, fetched_all_sources
+            should_loop, extra_sources, loop_reason = diagnosis_agent.suggest_additional_sources(
+                investigation, diagnosis, already_fetched_all=False
             )
             if not should_loop:
                 break
+            if time.perf_counter() - start_time >= max_seconds:
+                logger.info("Investigation time limit reached for %s", bundle.incident_id)
+                break
 
-        assert investigation is not None and diagnosis is not None and llm_res is not None
+        # 3. Build both reports from the same results.
         exec_seconds = round(time.perf_counter() - start_time, 4)
         data_origins = sorted({ev.data_origin for ev in investigation.evidence})
 

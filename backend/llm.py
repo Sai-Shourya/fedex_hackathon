@@ -1,21 +1,19 @@
 """Modular optional LLM provider wrapper.
 
 Defaults to deterministic evidence-grounded reasoning when no API key is configured.
-Never exposes API keys in source code, logs, or responses.
-"""
+Never exposes API keys in source code, logs, or responses."""
 
 from __future__ import annotations
 
+import httpx
 import json
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-import httpx
+from backend.config import get_logger, get_settings
+from backend.schemas import EvidenceRecord, HypothesisRecord
+from backend.security import input_sanitizer, secret_masker
 
-from backend.schemas.evidence_schema import EvidenceRecord, HypothesisRecord
-from backend.security.input_sanitizer import input_sanitizer
-from backend.security.secret_masker import secret_masker
-from backend.utils.logger import get_logger, get_settings
 
 logger = get_logger(__name__)
 

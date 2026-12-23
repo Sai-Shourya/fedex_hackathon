@@ -2,21 +2,29 @@
 
 from __future__ import annotations
 
-from backend.analysis.confidence import confidence_calculator
-from backend.analysis.evidence_validation import evidence_validator
-from backend.llm.provider import LLMRefinementResult, llm_provider
-from backend.schemas.diagnosis_schema import (
+from backend.config import load_yaml_config
+from backend.llm import LLMRefinementResult, llm_provider
+from backend.schemas import (
     DetectionResult,
+    EvidenceRecord,
+    IncidentBundle,
     InvestigationResult,
     RootCauseDiagnosis,
 )
-from backend.schemas.evidence_schema import EvidenceRecord
-from backend.schemas.incident_schema import IncidentBundle
-from backend.security.secret_masker import secret_masker
+from backend.security import secret_masker
+from backend.validation import confidence_calculator, evidence_validator
 
 
 class DiagnosisAgent:
     """Produces evidence-grounded root-cause diagnosis and honest uncertainty reporting."""
+
+    def __init__(self):
+        self.rules = load_yaml_config("settings.yaml")["investigation"]
+
+    @staticmethod
+    def _skipped_llm():
+        model, mode = llm_provider.describe_mode()
+        return LLMRefinementResult(used_llm=False, model_name=model, llm_mode=mode)
 
     def diagnose(
         self,
@@ -85,7 +93,7 @@ class DiagnosisAgent:
                 uncertainties=uncertainties,
             )
             self._apply_validation(detection, investigation, diag)
-            return diag, LLMRefinementResult(used_llm=False, model_name=llm_provider.describe_mode()[0], llm_mode=llm_provider.describe_mode()[1])
+            return diag, self._skipped_llm()
 
         # Case 2: Insufficient information
         if detection.classification_status == "insufficient_information":
@@ -115,7 +123,7 @@ class DiagnosisAgent:
                 uncertainties=uncertainties + ["Additional telemetry is required before root cause can be established."],
             )
             self._apply_validation(detection, investigation, diag)
-            return diag, LLMRefinementResult(used_llm=False, model_name=llm_provider.describe_mode()[0], llm_mode=llm_provider.describe_mode()[1])
+            return diag, self._skipped_llm()
 
         # Case 3: Confirmed / Suspected Incident
         supported_hyps = [h for h in hypotheses if h.status == "supported"]
@@ -225,13 +233,12 @@ class DiagnosisAgent:
         """Decide whether a controlled follow-up investigation iteration is warranted."""
         if already_fetched_all:
             return False, [], ""
-        if diagnosis.confidence.score >= 0.72 and not investigation.contradictions:
+        if diagnosis.confidence.score >= self.rules["follow_up_confidence"] and not investigation.contradictions:
             return False, [], ""
 
         present_sources = {ev.source for ev in investigation.evidence}
         secondary_sources = [
-            s for s in ("git_commits", "configuration", "change_history", "source_data", "pipeline_metadata", "past_incidents")
-            if s not in present_sources
+            source for source in self.rules["follow_up_sources"] if source not in present_sources
         ]
         if secondary_sources:
             reason = (

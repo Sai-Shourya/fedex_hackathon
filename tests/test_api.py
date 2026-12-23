@@ -110,7 +110,7 @@ def test_malformed_json_upload_returns_useful_errors() -> None:
 def test_unseen_incident_and_extra_fields(tmp_path, monkeypatch):
     import importlib
 
-    module = importlib.import_module("backend.services.incident_service")
+    module = importlib.import_module("backend.samples")
     monkeypatch.setattr(module, "TEST_DATA_DIR", tmp_path)
     folder = tmp_path / "incoming"
     folder.mkdir()
@@ -138,7 +138,7 @@ def test_unseen_incident_and_extra_fields(tmp_path, monkeypatch):
 def test_invalid_sample_does_not_break_discovery(tmp_path, monkeypatch):
     import importlib
 
-    module = importlib.import_module("backend.services.incident_service")
+    module = importlib.import_module("backend.samples")
     monkeypatch.setattr(module, "TEST_DATA_DIR", tmp_path)
     folder = tmp_path / "extra"
     folder.mkdir()
@@ -149,4 +149,4 @@ def test_invalid_sample_does_not_break_discovery(tmp_path, monkeypatch):
     assert len(samples) == 2
     assert all(s["is_malformed_test"] for s in samples)
     assert client.get("/api/samples/extra/private.txt").status_code == 404
-    assert module.incident_service.get_sample_fixture("..", "outside.json") is None
+    assert module.get_sample_fixture("..", "outside.json") is None

@@ -9,9 +9,9 @@ from pydantic import ValidationError
 
 from backend.agents.orchestrator import incident_orchestrator
 from backend.investigation.evidence_collector import evidence_collector
-from backend.schemas.incident_schema import IncidentBundle
-from backend.security.input_sanitizer import input_sanitizer
-from backend.security.secret_masker import secret_masker
+from backend.schemas import IncidentBundle
+from backend.security import input_sanitizer
+from backend.security import secret_masker
 
 
 def test_secret_masker_redacts_common_credentials_and_pii() -> None:

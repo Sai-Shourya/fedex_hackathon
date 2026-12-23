@@ -2,15 +2,11 @@
 
 from __future__ import annotations
 
-from backend.analysis.classification import failure_classifier
-from backend.analysis.correlation import alert_correlator
-from backend.analysis.severity import severity_assessor
+from backend.analysis import alert_correlator, failure_classifier, severity_assessor
 from backend.investigation.dependency_tracer import dependency_tracer
 from backend.investigation.evidence_collector import CollectionResult, evidence_collector
-from backend.schemas.diagnosis_schema import DetectionResult
-from backend.schemas.evidence_schema import EvidenceRecord
-from backend.schemas.incident_schema import IncidentBundle
-from backend.security.secret_masker import secret_masker
+from backend.schemas import DetectionResult, EvidenceRecord, IncidentBundle
+from backend.security import secret_masker
 
 
 class DetectionAgent:

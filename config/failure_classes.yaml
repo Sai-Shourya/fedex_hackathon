@@ -2,6 +2,26 @@
 # Adding a new failure class requires ONLY adding an entry here;
 # the reusable investigation engine loads and registers it dynamically.
 
+# A broad alert is a weaker clue than a specific alert or an error log.
+classification:
+  minimum_score: 1.5
+  alert_type_points: 2.2
+  broad_alert_points: 0.7
+  broad_alerts: [data_freshness]
+  evidence_groups:
+    - sources: [error_logs, pipeline_execution_history, source_data]
+      word: 1.8
+      phrase: 2.6
+    - sources: [application_logs, change_history, configuration, git_commits, metrics, pipeline_metadata]
+      word: 0.9
+      phrase: 1.4
+  alert_text: {word: 0.7, phrase: 1.2}
+  confidence_cap: 0.96
+  full_strength_score: 4
+  confidence_candidates: 3
+  displayed_candidates: 5
+  displayed_signals: 10
+
 playbooks:
   - id: data_pipeline_failure
     display_name: "Data Pipeline Failure"
