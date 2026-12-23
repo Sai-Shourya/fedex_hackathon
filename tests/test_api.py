@@ -105,3 +105,48 @@ def test_malformed_json_upload_returns_useful_errors() -> None:
     )
     assert bad_schema.status_code == 422
     assert "details" in bad_schema.json()["detail"]
+
+
+def test_unseen_incident_and_extra_fields(tmp_path, monkeypatch):
+    import importlib
+
+    module = importlib.import_module("backend.services.incident_service")
+    monkeypatch.setattr(module, "TEST_DATA_DIR", tmp_path)
+    folder = tmp_path / "incoming"
+    folder.mkdir()
+    incident = {
+        "incident_id": "UNSEEN-427",
+        "alert": {"type": "novel_signal", "component": "sensor", "message": "Unexpected reading", "unit": "Hz"},
+        "context": {"readings": [1, 2]},
+    }
+    path = folder / "new signal.JSON"
+    path.write_text(json.dumps(incident), encoding="utf-8-sig")
+    samples = client.get("/api/samples").json()["samples"]
+    assert [(s["category"], s["filename"]) for s in samples] == [(folder.name, path.name)]
+    assert client.get("/api/samples/incoming/new%20signal.JSON").json() == incident
+    wrapped = {"input": incident, "expected_behavior": {"failure_class": "invented"}}
+    assert client.post("/api/incidents", json=wrapped).status_code == 201
+    uploaded = client.post("/api/incidents/upload", files={"file": (path.name, path.read_bytes())})
+    bundle = uploaded.json()["bundle"]
+    assert bundle["context"] == incident["context"]
+    assert bundle["alert"]["unit"] == "Hz"
+    result = client.post("/api/investigate", json=wrapped)
+    assert result.status_code == 200
+    assert result.json()["detection"]["failure_class"] != "invented"
+
+
+def test_invalid_sample_does_not_break_discovery(tmp_path, monkeypatch):
+    import importlib
+
+    module = importlib.import_module("backend.services.incident_service")
+    monkeypatch.setattr(module, "TEST_DATA_DIR", tmp_path)
+    folder = tmp_path / "extra"
+    folder.mkdir()
+    (folder / "array.json").write_text("[]")
+    (folder / "broken.json").write_text("{")
+    (folder / "private.txt").write_text("{}")
+    samples = client.get("/api/samples").json()["samples"]
+    assert len(samples) == 2
+    assert all(s["is_malformed_test"] for s in samples)
+    assert client.get("/api/samples/extra/private.txt").status_code == 404
+    assert module.incident_service.get_sample_fixture("..", "outside.json") is None

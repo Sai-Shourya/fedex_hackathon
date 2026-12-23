@@ -26,49 +26,47 @@ class IncidentService:
     def get_stats(self) -> dict[str, Any]:
         return incident_repository.get_dashboard_stats()
 
-    def list_sample_fixtures(self) -> list[dict[str, Any]]:
-        """List all normal (N01-N09) and special (S01-S16) JSON test fixtures."""
-        items: list[dict[str, Any]] = []
-        for category in ("normal", "special"):
-            folder: Path = TEST_DATA_DIR / category
-            if not folder.exists():
+    @staticmethod
+    def _sample_paths():
+        """Only expose JSON files directly inside real sample directories."""
+        root = TEST_DATA_DIR.resolve()
+        if not root.is_dir():
+            return
+        for folder in sorted(root.iterdir()):
+            if not folder.is_dir() or folder.resolve() != folder:
                 continue
-            for path in sorted(folder.glob("*.json")):
-                try:
-                    raw = json.loads(path.read_text(encoding="utf-8"))
-                    items.append(
-                        {
-                            "category": category,
-                            "filename": path.name,
-                            "test_case_id": raw.get("test_case_id", path.stem),
-                            "test_case_name": raw.get("test_case_name", path.stem),
-                            "description": raw.get("description", ""),
-                            "is_malformed_test": bool(raw.get("is_malformed_test", False)),
-                        }
-                    )
-                except (OSError, json.JSONDecodeError):
-                    items.append(
-                        {
-                            "category": category,
-                            "filename": path.name,
-                            "test_case_id": path.stem,
-                            "test_case_name": path.stem,
-                            "description": "Raw malformed JSON fixture",
-                            "is_malformed_test": True,
-                        }
-                    )
+            for path in sorted(folder.iterdir()):
+                if path.suffix.lower() == ".json" and path.is_file() and path.resolve() == path:
+                    yield path
+
+    @staticmethod
+    def _read_sample(path: Path) -> dict[str, Any] | None:
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            return None
+        return raw if isinstance(raw, dict) else None
+
+    def list_sample_fixtures(self) -> list[dict[str, Any]]:
+        items = []
+        for path in self._sample_paths():
+            raw = self._read_sample(path)
+            metadata = raw or {}
+            items.append({
+                "category": path.parent.name,
+                "filename": path.name,
+                "test_case_id": str(metadata.get("test_case_id") or path.stem),
+                "test_case_name": str(metadata.get("test_case_name") or path.stem),
+                "description": str(metadata.get("description") or ""),
+                "is_malformed_test": raw is None or bool(metadata.get("is_malformed_test")),
+            })
         return items
 
     def get_sample_fixture(self, category: str, filename: str) -> dict[str, Any] | None:
-        if category not in {"normal", "special"}:
-            return None
-        # Prevent path traversal
-        safe_name = Path(filename).name
-        target = (TEST_DATA_DIR / category / safe_name).resolve()
-        expected_parent = (TEST_DATA_DIR / category).resolve()
-        if target.parent != expected_parent or not target.exists():
-            return None
-        return json.loads(target.read_text(encoding="utf-8"))
+        for path in self._sample_paths():
+            if (path.parent.name, path.name) == (category, filename):
+                return self._read_sample(path)
+        return None
 
 
 incident_service = IncidentService()

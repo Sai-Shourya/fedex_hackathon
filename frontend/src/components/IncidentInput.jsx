@@ -40,6 +40,7 @@ export default function IncidentInput({ onInvestigationComplete }) {
     if (!key) return;
 
     const [category, filename] = key.split('/');
+    setJsonText('');
     setLoadingSample(true);
     try {
       const data = await api.getSample(category, filename);
@@ -119,8 +120,11 @@ export default function IncidentInput({ onInvestigationComplete }) {
     }
   };
 
-  const normalSamples = samples.filter((s) => s.category === 'normal');
-  const specialSamples = samples.filter((s) => s.category === 'special');
+  const groups = new Map();
+  for (const sample of samples) {
+    if (!groups.has(sample.category)) groups.set(sample.category, []);
+    groups.get(sample.category).push(sample);
+  }
 
   return (
     <div className="space-y-6">
@@ -129,8 +133,7 @@ export default function IncidentInput({ onInvestigationComplete }) {
           <div>
             <h2 className="text-lg font-semibold text-slate-900">Submit Incident Bundle</h2>
             <p className="text-sm text-slate-500">
-              Upload an incident JSON file or pick any Normal (N01–N09) or Special (S01–S16) test fixture to run the
-              read-only Round 1 investigation pipeline.
+              Upload an incident JSON file or choose a sample to investigate.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -168,25 +171,21 @@ export default function IncidentInput({ onInvestigationComplete }) {
               Sample Incident Fixture Selector ({samples.length} available)
             </label>
             <select
+              disabled={loadingSample}
               value={selectedSampleKey}
               onChange={handleSampleChange}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100"
             >
-              <option value="">-- Select a test fixture (Normal or Special) --</option>
-              <optgroup label="Normal Cases (N01–N09)">
-                {normalSamples.map((s) => (
-                  <option key={`${s.category}/${s.filename}`} value={`${s.category}/${s.filename}`}>
-                    {s.test_case_id}: {s.test_case_name}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Special & Edge Cases (S01–S16)">
-                {specialSamples.map((s) => (
-                  <option key={`${s.category}/${s.filename}`} value={`${s.category}/${s.filename}`}>
-                    {s.test_case_id}: {s.test_case_name}
-                  </option>
-                ))}
-              </optgroup>
+              <option value="">Select a sample</option>
+              {Array.from(groups, ([category, files]) => (
+                <optgroup key={category} label={category}>
+                  {files.map(({ filename, test_case_id, test_case_name }) => (
+                    <option key={filename} value={`${category}/${filename}`}>
+                      {test_case_id === test_case_name ? test_case_name : `${test_case_id}: ${test_case_name}`}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
             </select>
           </div>
           <div className="flex items-end">

@@ -187,7 +187,7 @@ export default function Dashboard({ stats, onOpenIncident, onNavigateSubmit }) {
             <AlertTriangle className="w-8 h-8 text-slate-400 mx-auto" />
             <p className="text-sm font-medium text-slate-700">No incidents have been processed yet</p>
             <p className="text-xs text-slate-500">
-              Load any of the 25 Normal/Special test fixtures or upload your own incident JSON bundle to start.
+              Choose a sample or upload your own incident JSON bundle to start.
             </p>
             <button
               type="button"

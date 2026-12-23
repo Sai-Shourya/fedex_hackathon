@@ -4,11 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import ValidationError
+from fastapi import APIRouter, Depends, HTTPException
 
 from backend.api.dependencies import get_investigation_service
-from backend.schemas.incident_schema import IncidentBundle
+from backend.api.validation import parse_incident
 from backend.services.investigation_service import InvestigationService
 
 router = APIRouter(prefix="/api", tags=["Investigation"])
@@ -20,27 +19,7 @@ def investigate_bundle(
     service: InvestigationService = Depends(get_investigation_service),
 ) -> dict[str, Any]:
     """One-shot endpoint: validate incident JSON, run full Round 1 workflow, persist & return DiagnosisOutput."""
-    if not isinstance(payload, dict):
-        raise HTTPException(status_code=422, detail={"error": "Request body must be a JSON object"})
-    candidate = payload["input"] if isinstance(payload.get("input"), dict) and "incident_id" not in payload else payload
-    try:
-        bundle = IncidentBundle.model_validate(candidate)
-    except ValidationError as exc:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "error": "Invalid incident JSON schema",
-                "details": [
-                    {
-                        "field": ".".join(str(p) for p in err.get("loc", [])),
-                        "message": err.get("msg", "Invalid value"),
-                        "type": err.get("type", "validation_error"),
-                    }
-                    for err in exc.errors()
-                ],
-            },
-        ) from exc
-
+    bundle = parse_incident(payload)
     output = service.run_full_workflow(bundle)
     return output.model_dump(mode="json")
 

@@ -6,24 +6,12 @@ import json
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
-from pydantic import ValidationError
 
 from backend.api.dependencies import get_incident_service
-from backend.schemas.incident_schema import IncidentBundle
+from backend.api.validation import parse_incident
 from backend.services.incident_service import IncidentService
 
 router = APIRouter(prefix="/api", tags=["Incidents"])
-
-
-def _format_validation_errors(exc: ValidationError) -> list[dict[str, str]]:
-    return [
-        {
-            "field": ".".join(str(p) for p in err.get("loc", [])),
-            "message": err.get("msg", "Invalid value"),
-            "type": err.get("type", "validation_error"),
-        }
-        for err in exc.errors()
-    ]
 
 
 @router.post("/incidents", status_code=status.HTTP_201_CREATED)
@@ -32,13 +20,7 @@ def create_incident(
     service: IncidentService = Depends(get_incident_service),
 ) -> dict[str, Any]:
     """Validate and store an incoming incident bundle JSON."""
-    try:
-        bundle = IncidentBundle.model_validate(payload)
-    except ValidationError as exc:
-        raise HTTPException(
-            status_code=422,
-            detail={"error": "Invalid incident JSON schema", "details": _format_validation_errors(exc)},
-        ) from exc
+    bundle = parse_incident(payload)
     return service.ingest_bundle(bundle)
 
 
@@ -50,7 +32,7 @@ async def upload_incident_file(
     """Accept an uploaded .json incident bundle file and validate it."""
     raw_bytes = await file.read()
     try:
-        payload = json.loads(raw_bytes.decode("utf-8"))
+        payload = json.loads(raw_bytes.decode("utf-8-sig"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -63,16 +45,7 @@ async def upload_incident_file(
             detail={"error": "Root JSON element must be an object"},
         )
 
-    # Support fixture wrapper objects containing {"input": {...}}
-    candidate = payload["input"] if isinstance(payload.get("input"), dict) and "incident_id" not in payload else payload
-    try:
-        bundle = IncidentBundle.model_validate(candidate)
-    except ValidationError as exc:
-        raise HTTPException(
-            status_code=422,
-            detail={"error": "Invalid incident JSON schema", "details": _format_validation_errors(exc)},
-        ) from exc
-
+    bundle = parse_incident(payload)
     summary = service.ingest_bundle(bundle)
     return {"incident": summary, "bundle": bundle.model_dump(mode="json")}
 
@@ -104,7 +77,7 @@ def get_incident(
 
 @router.get("/samples")
 def list_samples(service: IncidentService = Depends(get_incident_service)) -> dict[str, Any]:
-    """List available normal and special JSON test fixtures for the dashboard selector."""
+    """List available JSON samples for the dashboard selector."""
     items = service.list_sample_fixtures()
     return {"count": len(items), "samples": items}
 
@@ -115,7 +88,7 @@ def get_sample(
     filename: str,
     service: IncidentService = Depends(get_incident_service),
 ) -> dict[str, Any]:
-    """Fetch a specific sample fixture JSON (extracts `input` if wrapped)."""
+    """Fetch a specific sample fixture JSON."""
     data = service.get_sample_fixture(category, filename)
     if data is None:
         raise HTTPException(status_code=404, detail=f"Sample fixture '{category}/{filename}' not found.")

@@ -36,8 +36,8 @@ class PlatformInfo(BaseModel):
 
     model_config = ConfigDict(extra="allow")
 
-    name: str = Field(..., min_length=1)
-    environment: str = Field(default="production")
+    name: str = Field(default="unknown", min_length=1)
+    environment: str = "unknown"
     owner: Optional[str] = None
     region: Optional[str] = None
     cloud_provider: Optional[str] = None
@@ -200,7 +200,7 @@ class IncidentBundle(BaseModel):
     timestamp: Optional[str] = None
     alert: Optional[AlertInfo] = None
     alerts: list[AlertInfo] = Field(default_factory=list)
-    platform: PlatformInfo
+    platform: PlatformInfo = Field(default_factory=PlatformInfo)
     components: list[ComponentInfo] = Field(default_factory=list)
     dependencies: list[DependencyEdge] = Field(default_factory=list)
 
