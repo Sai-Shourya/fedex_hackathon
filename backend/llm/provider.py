@@ -16,6 +16,7 @@ from backend.schemas.evidence_schema import EvidenceRecord, HypothesisRecord
 from backend.security.input_sanitizer import input_sanitizer
 from backend.security.secret_masker import secret_masker
 from backend.utils.logger import get_logger, get_settings
+import time
 
 logger = get_logger(__name__)
 
@@ -47,6 +48,68 @@ class LLMProvider:
         if provider == "anthropic" and self.settings.anthropic_api_key:
             return (self.settings.llm_model or "claude-3-5-sonnet-latest", "live_llm_anthropic")
         return ("deterministic-engine-v1", "deterministic_fallback")
+
+    def _post_json(
+    self,
+    client: httpx.Client,
+    url: str,
+    payload: dict[str, Any],
+    headers: Optional[dict[str, str]]=None,
+    params: Optional[dict[str, str]] = None,
+) -> dict[str, Any]:
+
+        max_retries = 3
+        retry_statuses = {408, 425, 429, 500, 502, 503, 504}
+
+        for attempt in range(max_retries + 1):
+            try:
+                response = client.post(
+                    url,
+                    headers=headers,
+                    params=params,
+                    json=payload,
+                )
+
+                if response.status_code in retry_statuses:
+                    if attempt == max_retries:
+                        response.raise_for_status()
+
+                    retry_after = response.headers.get("Retry-After")
+
+                    try:
+                        delay = min(float(retry_after), 10.0) if retry_after else 2 ** attempt
+                    except ValueError:
+                        delay = 2 ** attempt
+
+                    logger.warning(
+                        "Temporary LLM API error; retrying",
+                        extra={"extra_fields": {
+                            "status_code": response.status_code,
+                            "attempt": attempt + 1,
+                        }},
+                    )
+
+                    time.sleep(delay)
+                    continue
+
+                response.raise_for_status()
+                return response.json()
+
+            except httpx.TransportError as exc:
+                if attempt == max_retries:
+                    raise
+
+                logger.warning(
+                    "LLM API connection error; retrying",
+                    extra={"extra_fields": {
+                        "error_type": type(exc).__name__,
+                        "attempt": attempt + 1,
+                    }},
+                )
+
+                time.sleep(2 ** attempt)
+
+        raise RuntimeError("LLM API request failed after retries")
 
     def refine_diagnosis(
         self,
@@ -118,13 +181,33 @@ class LLMProvider:
                 evidence_ids=claimed_ids,
                 token_usage=usage,
             )
-        except Exception as exc:
-            logger.warning("LLM refinement failed; using deterministic diagnosis", extra={"extra_fields": {"error": str(exc)}})
+        # except Exception as exc:
+        #     ##logger.warning("LLM refinement failed; using deterministic diagnosis", extra={"extra_fields": {"error": str(exc)}})
+        #     logger.warning(
+        #         "LLM refinement failed; using deterministic diagnosis",
+        #         extra={
+        #             "extra_fields": {
+        #                 "error_type": type(exc).__name__
+        #             }
+        #         }
+        #     )
+        #     return LLMRefinementResult(
+        #         used_llm=False,
+        #         model_name=model_name,
+        #         llm_mode="deterministic_fallback",
+        #         warning=f"LLM provider error ({type(exc).__name__}); reverted to deterministic engine.",
+        #     )
+
+        except Exception:
+            logger.exception(
+                "LLM refinement failed; using deterministic diagnosis"
+            )
+
             return LLMRefinementResult(
                 used_llm=False,
                 model_name=model_name,
                 llm_mode="deterministic_fallback",
-                warning=f"LLM provider error ({type(exc).__name__}); reverted to deterministic engine.",
+                warning="LLM provider error; reverted to deterministic engine.",
             )
 
     def _call_gemini(self, model: str, system: str, user: str) -> tuple[dict[str, Any], Optional[dict[str, int]]]:
@@ -134,10 +217,15 @@ class LLMProvider:
             "contents": [{"parts": [{"text": user}]}],
             "generationConfig": {"temperature": self.settings.llm_temperature, "responseMimeType": "application/json"},
         }
+        params={"key": self.settings.gemini_api_key}
+
         with httpx.Client(timeout=20.0) as client:
-            resp = client.post(url, params={"key": self.settings.gemini_api_key}, json=payload)
-            resp.raise_for_status()
-            data = resp.json()
+            data = self._post_json(
+                client=client,
+                url=url,
+                payload=payload,
+                params=params
+            )
         text = data["candidates"][0]["content"]["parts"][0]["text"]
         usage_meta = data.get("usageMetadata", {})
         usage = {
@@ -156,10 +244,16 @@ class LLMProvider:
             "response_format": {"type": "json_object"},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         }
+
         with httpx.Client(timeout=20.0) as client:
-            resp = client.post(url, headers=headers, json=payload)
-            resp.raise_for_status()
-            data = resp.json()
+            data = self._post_json(
+                client=client,
+                url=url,
+                payload=payload,
+                headers=headers
+            )
+
+        
         text = data["choices"][0]["message"]["content"]
         return json.loads(text), data.get("usage")
 
@@ -177,10 +271,14 @@ class LLMProvider:
             "system": system,
             "messages": [{"role": "user", "content": user}],
         }
+
         with httpx.Client(timeout=20.0) as client:
-            resp = client.post(url, headers=headers, json=payload)
-            resp.raise_for_status()
-            data = resp.json()
+            data = self._post_json(
+                client=client,
+                url=url,
+                payload=payload,
+                headers=headers
+            )
         text = data["content"][0]["text"]
         usage_raw = data.get("usage", {})
         usage = {
