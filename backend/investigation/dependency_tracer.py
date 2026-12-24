@@ -66,25 +66,21 @@ class DependencyTracer:
         # 4. Identify first affected component:
         #    Prefer upstream nodes of `anchor` (or earliest failing node across connected graph)
         #    that have direct failure evidence, falling back to anchor.
-        first_affected = self._pick_first_affected(anchor, upstream_map, failing_scores, forward, backward)
+        first_affected = self._pick_first_affected(anchor, upstream_map, failing_scores)
 
-        # 5. Affected components = first_affected + all its downstream dependents + any other failing nodes
-        affected: list[str] = []
-        seen_aff: set[str] = set()
+        # The downstream list already visits each service once, nearest first.
+        path = []
         if first_affected:
-            for node in [first_affected] + downstream_map.get(first_affected, []):
-                if node not in seen_aff:
-                    affected.append(node)
-                    seen_aff.add(node)
-        for comp in failing_scores:
-            if comp in nodes and comp not in seen_aff:
-                affected.append(comp)
-                seen_aff.add(comp)
-        if anchor in nodes and anchor not in seen_aff:
-            affected.append(anchor)
+            path = [first_affected] + downstream_map.get(first_affected, [])
 
-        # Also preserve propagation order starting from first_affected via BFS
-        propagation_order = self._build_propagation_order(first_affected, forward, set(affected))
+        # Keep other failures in evidence order, with the alert itself last.
+        affected = path.copy()
+        for service in [*failing_scores, anchor]:
+            if service in nodes and service not in affected:
+                affected.append(service)
+
+        # Services outside the path have no known propagation order.
+        propagation_order = path + sorted(set(affected) - set(path))
         isolated = [n for n in sorted(nodes) if not forward[n] and not backward[n]]
 
         return DependencyAnalysis(
@@ -175,8 +171,6 @@ class DependencyTracer:
         anchor: str,
         upstream_map: dict[str, list[str]],
         failing_scores: dict[str, tuple[float, float]],
-        forward: dict[str, list[str]],
-        backward: dict[str, list[str]],
     ) -> str:
         # Candidates in anchor's upstream cone plus anchor itself
         upstream_candidates = set(upstream_map.get(anchor, [])) | {anchor}
@@ -192,8 +186,7 @@ class DependencyTracer:
                 # Prefer direct error/pipeline failure over downstream staleness metric
                 return (has_failing_upstream, ts, -score)
 
-            failing_in_cone.sort(key=rank)
-            return failing_in_cone[0]
+            return min(failing_in_cone, key=rank)
 
         # If no failing node in upstream cone, check global failing nodes connected or standalone
         if failing_scores:
@@ -201,32 +194,6 @@ class DependencyTracer:
             return best
 
         return anchor
-
-    @staticmethod
-    def _build_propagation_order(
-        start: str | None,
-        forward: dict[str, list[str]],
-        allowed: set[str],
-    ) -> list[str]:
-        if not start:
-            return sorted(allowed)
-        visited: set[str] = set()
-        order: list[str] = []
-        queue: deque[str] = deque([start])
-        while queue:
-            node = queue.popleft()
-            if node in visited:
-                continue
-            visited.add(node)
-            if node in allowed:
-                order.append(node)
-            for nxt in forward.get(node, []):
-                if nxt not in visited:
-                    queue.append(nxt)
-        for node in sorted(allowed):
-            if node not in visited:
-                order.append(node)
-        return order
 
 
 dependency_tracer = DependencyTracer()

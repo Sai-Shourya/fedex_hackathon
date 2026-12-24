@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Check, Copy, Download, FileCode, FileText, GitCommit } from 'lucide-react';
 import { downloadTextFile, formatTimestamp } from '../utils/formatters.js';
 

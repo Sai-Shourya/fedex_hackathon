@@ -9,7 +9,7 @@ import yaml
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -30,9 +30,6 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_env: str = "development"
-    app_host: str = "0.0.0.0"
-    app_port: int = 8000
     log_level: str = "INFO"
     cors_origins: str = "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173"
 
@@ -52,7 +49,6 @@ class Settings(BaseSettings):
     max_investigation_iterations: int = 3
     max_investigation_seconds: float = 30.0
     prompt_version: str = "r1-v1.0.0"
-    enable_local_adapter_fixtures: bool = True
 
     @property
     def cors_origin_list(self) -> list[str]:
@@ -78,10 +74,7 @@ def get_settings() -> Settings:
 def load_yaml_config(filename: str) -> dict[str, Any]:
     """Load a YAML configuration file from config/."""
     path = CONFIG_DIR / filename
-    if not path.exists():
-        raise FileNotFoundError(f"Configuration file not found: {path}")
-    with path.open("r", encoding="utf-8") as handle:
-        data = yaml.safe_load(handle) or {}
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     if not isinstance(data, dict):
         raise ValueError(f"YAML configuration {filename} must be a mapping at root.")
     return data
@@ -117,16 +110,14 @@ def get_logger(name: str) -> logging.Logger:
     return logger
 
 
-def parse_timestamp(value: Optional[str]) -> Optional[datetime]:
+def parse_timestamp(value: str | None) -> datetime | None:
     """Parse an ISO-8601 timestamp string into a timezone-aware UTC datetime.
 
     Returns None when value is missing, blank, or unparseable (never invents timestamps).
     """
-    if not value or not isinstance(value, str):
+    if not isinstance(value, str) or not value.strip():
         return None
     cleaned = value.strip()
-    if not cleaned:
-        return None
     if cleaned.endswith("Z"):
         cleaned = cleaned[:-1] + "+00:00"
     try:
@@ -145,7 +136,7 @@ def parse_timestamp(value: Optional[str]) -> Optional[datetime]:
     return parsed.astimezone(timezone.utc)
 
 
-def format_utc_iso(value: Optional[datetime]) -> Optional[str]:
+def format_utc_iso(value: datetime | None) -> str | None:
     """Format a datetime as UTC ISO-8601 ending in 'Z'."""
     if value is None:
         return None
@@ -158,7 +149,7 @@ def utc_now_iso() -> str:
     return format_utc_iso(datetime.now(timezone.utc)) or ""
 
 
-def minutes_between(ts_a: Optional[str], ts_b: Optional[str]) -> Optional[float]:
+def minutes_between(ts_a: str | None, ts_b: str | None) -> float | None:
     """Return absolute minutes between two ISO timestamps, or None if either is invalid."""
     dt_a = parse_timestamp(ts_a)
     dt_b = parse_timestamp(ts_b)

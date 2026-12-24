@@ -35,11 +35,11 @@ The investigation framework uses a single common engine (`InvestigationAgent` + 
 
 ## Controlled Investigation Loops
 
-`IncidentOrchestrator` prevents infinite loops using two configurable guardrails in `config/settings.yaml` / `.env`:
+`IncidentOrchestrator` prevents infinite loops using two configurable guardrails in `.env`:
 - `MAX_INVESTIGATION_ITERATIONS` (default: `3`)
 - `MAX_INVESTIGATION_SECONDS` (default: `30`)
 
-If Iteration 1 ends with low/medium confidence (`< 0.72`) or detects cross-source contradictions, `DiagnosisAgent.suggest_additional_sources()` requests a targeted follow-up pass across secondary read-only sources (e.g., `git_commits`, `configurations`, `past_incidents`, `source_data`). Every loop decision is recorded in `investigation.trace`.
+The `investigation` section of `config/failure_classes.yaml` controls follow-up checks. If Iteration 1 ends with low/medium confidence (`< 0.72`) or detects cross-source contradictions, `DiagnosisAgent.suggest_additional_sources()` requests a targeted follow-up pass across secondary read-only sources (e.g., `git_commits`, `configurations`, `past_incidents`, `source_data`). Every loop decision is recorded in `investigation.trace`.
 
 ## Evidence Grounding & Honest Uncertainty
 

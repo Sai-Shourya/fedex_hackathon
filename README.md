@@ -1,5 +1,34 @@
 # Self-Healing Platform — Round 1: Incident Detection, Investigation & Root Cause Diagnosis
 
+## Start here for Round 1
+
+From the project folder with Python 3.11 and an active virtual environment, run
+
+```powershell
+python -m pip install -r requirements.txt
+python -m backend
+```
+
+The command uses the same investigation as the dashboard. It needs no running database or web server.
+For an offline demo, set `$env:LLM_PROVIDER="none"` first. This selects local playbook rules.
+A configured live provider can receive masked evidence. Use synthetic inputs.
+
+Try `python -m backend tests/test_data/normal/N06_api_rate_limiting.json` for another example.
+Read the terminal summary and open the matching JSON under `outputs/local/`. Running the same filename again replaces its report.
+The JSON includes the investigation trace. CPU time is measured for the Python process. Model requests include failed attempts.
+Token totals include only usage returned by providers.
+
+### Follow one incident
+
+Start at `run` in [orchestrator.py](backend/agents/orchestrator.py). Follow these three calls.
+
+1. [Detect](backend/agents/detection_agent.py) checks whether the alert has evidence behind it. The sample dashboard is 45 minutes behind its 15 minute limit.
+2. [Investigate](backend/agents/investigation_agent.py) follows dependencies and compares possible explanations. The earlier ingestion job failed when a required field was missing.
+3. [Diagnose](backend/agents/diagnosis_agent.py) explains the likely cause, cites the evidence and lists what is still unknown. A follow-up can check missing sources.
+
+The web dashboard and database setup below are optional for this walkthrough.
+
+
 **SHAASTRA 2027 – FedEx Hackathon**
 
 A strictly **read-only**, evidence-grounded, multi-agent AI platform that detects incidents, classifies failure domains, evaluates severity, investigates across multiple read-only evidence sources, traces dependencies (safely handling cycles), reconstructs chronological timelines, evaluates hypotheses, and produces validated structured JSON diagnoses alongside human-readable reports and an interactive React dashboard.
@@ -80,7 +109,7 @@ Paste this example into the dashboard. Change the alert or add logs and compare 
 
 - [failure_classes.yaml](config/failure_classes.yaml) lists the clues for each class and the points for matching them. To add a class, add a playbook with a new ID, alert types, general keywords, evidence sources and hypotheses. Keep incident IDs and expected answers out of these rules.
 - [severity_rules.yaml](config/severity_rules.yaml) controls how impact affects severity.
-- [settings.yaml](config/settings.yaml) lists the extra sources to check when confidence is low or evidence conflicts.
+- The `investigation` section of `failure_classes.yaml` lists extra sources to check when confidence is low or evidence conflicts.
 
 Restart the backend after changing YAML. To add a dashboard sample, put a JSON file in a category folder under `tests/test_data/` and refresh the page.
 
@@ -94,7 +123,6 @@ Restart the backend after changing YAML. To add a dashboard sample, put a JSON f
 ├── Dockerfile
 ├── docker-compose.yml
 ├── config/
-│   ├── settings.yaml
 │   ├── failure_classes.yaml
 │   └── severity_rules.yaml
 ├── data/

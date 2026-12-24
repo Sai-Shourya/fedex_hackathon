@@ -1,4 +1,3 @@
-import React from 'react';
 import { CheckCircle2, Clock, HelpCircle, XCircle } from 'lucide-react';
 import { hypothesisBadgeClass } from '../utils/formatters.js';
 

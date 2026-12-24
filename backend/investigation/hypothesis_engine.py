@@ -1,414 +1,172 @@
-"""Hypothesis generation, evidence evaluation, and contradiction detection engine."""
-
-from __future__ import annotations
+﻿"""Compare possible causes with retrieved evidence. Never use the practice answer key."""
+import re
 
 from backend.config import parse_timestamp
-from backend.investigation.playbook_manager import Playbook
-from backend.schemas import ContradictionRecord, EvidenceRecord, HypothesisRecord, IncidentBundle
+from backend.investigation.playbook_manager import HypothesisTemplate
+from backend.schemas import ContradictionRecord, HypothesisRecord
+
+
+NETWORK = HypothesisTemplate(
+    id_suffix="network",
+    description="Database connectivity or network failure prevented downstream writes",
+    evidence_signals=["connection refused", "database unreachable", "pool exhausted", "tcp timeout", "dns"],
+    expected_sources=["error_logs", "metrics"],
+)
+RUNTIME = {"error_logs", "pipeline_execution_history", "metrics"}
+SUCCESS = {"SUCCESS", "SUCCEEDED", "COMPLETED", "HEALTHY"}
+
+
+def check_clues(template, evidence, conflicts):
+    """Look for the playbook's clues and record which sources agree or disagree."""
+    sources = {item.source for item in evidence}
+    if not evidence:
+        return dict(status="unverified", reasoning="No evidence available.")
+    if not template.evidence_signals and "insufficient" in template.description.lower():
+        if sources & RUNTIME:
+            return dict(status="rejected", score=0.1, reasoning="Runtime records are available.")
+        return dict(status="supported", score=0.72, evidence_ids=[e.evidence_id for e in evidence[:3]],
+                    reasoning="No error logs, runs or metrics were retrieved.")
+
+    matches = []
+    strong_hits = 0
+    for item in evidence:
+        text = (item.description + " " + item.content).lower()
+        hits = [word for word in template.evidence_signals if word in text]
+        if hits:
+            matches.append(item)
+            if item.source in RUNTIME or item.source in {"source_data", "change_history"}:
+                strong_hits += len(hits)
+
+    if not matches:
+        if not sources.intersection(template.expected_sources):
+            return dict(status="unverified", score=0.05, reasoning="Expected sources are unavailable.")
+        healthy = any(e.metadata.get("breached") is False or
+                      str(e.metadata.get("status")).upper() in SUCCESS for e in evidence)
+        return dict(status="inconclusive", score=0.1 if healthy else 0.12,
+                    reasoning="No matching clues in the available records.")
+
+    ids = [item.evidence_id for item in matches]
+    matched_sources = {item.source for item in matches}
+    opposing = []
+    for conflict in conflicts:
+        if set(ids).intersection(conflict.evidence_ids):
+            for key in conflict.evidence_ids:
+                if key not in ids and key not in opposing:
+                    opposing.append(key)
+
+    # More independent sources strengthen a match. Conflicts reduce the score.
+    score = min(0.95, 0.35 + 0.18 * len(ids) + 0.14 * len(matched_sources))
+    direct = matched_sources.intersection({"error_logs", "pipeline_execution_history", "source_data"})
+    if opposing:
+        score = max(0.3, score - 0.25)
+    status = "inconclusive"
+    if opposing and len(ids) <= 2:
+        reason = "Conflicting records prevent a firm conclusion."
+    elif score >= 0.65 or len(matched_sources) >= 2 or (direct and strong_hits >= 2):
+        status = "supported"
+        reason = "Matching clues in " + ", ".join(sorted(matched_sources))
+    else:
+        reason = "Partial match. Another source is needed."
+    return dict(status=status, score=round(score, 2), reasoning=reason,
+                evidence_ids=ids, contradicting_evidence_ids=opposing)
+
+
+def technical_words(text):
+    ignored = set("this that with from have were been into over after before error failed failure "
+                  "deploy deployed deployment release updated update change changed service pipeline "
+                  "component production version completed success normal minor patch".split())
+    return set(re.findall(r"[a-z0-9_]{4,}", text.lower())) - ignored
+
+
+def check_deployment(changes, evidence):
+    """A recent change alone cannot explain an outage."""
+    errors = [e for e in evidence if e.source == "error_logs" or
+              (e.source == "pipeline_execution_history" and e.metadata.get("failed"))]
+    for change in changes:
+        for error in errors:
+            if change.component != error.component:
+                continue
+            if not technical_words(change.content).intersection(technical_words(error.content)):
+                continue
+            before = parse_timestamp(change.timestamp)
+            after = parse_timestamp(error.timestamp)
+            if before and after and before <= after:
+                return dict(status="supported", score=0.78, evidence_ids=[change.evidence_id, error.evidence_id],
+                            reasoning="The change preceded a matching failure on the same component.")
+            if not before or not after:
+                return dict(status="inconclusive", score=0.15, evidence_ids=[change.evidence_id, error.evidence_id],
+                            reasoning="Missing timestamps prevent establishing event order.")
+    return dict(status="rejected" if errors else "inconclusive", score=0.15,
+                contradicting_evidence_ids=[c.evidence_id for c in changes],
+                reasoning="No earlier change matched the failing component and error details.")
+
+
+def detect_contradictions(evidence):
+    """Compare records only within the same component."""
+    groups = {}
+    for item in evidence:
+        groups.setdefault(item.component, []).append(item)
+
+    conflicts = []
+    for component, records in groups.items():
+        errors = [e for e in records if e.source == "error_logs"]
+        runs = [e for e in records if e.source == "pipeline_execution_history"]
+        passed = [e for e in runs if str(e.metadata.get("status")).upper() in SUCCESS]
+        failed = [e for e in runs if e.metadata.get("failed")]
+        metrics = [e for e in records if e.source == "metrics"]
+        breached = [e for e in metrics if e.metadata.get("breached")]
+        healthy = []
+        for metric in metrics:
+            name = str(metric.metadata.get("metric_name", "")).lower()
+            indicators = ("error", "success", "availability", "uptime", "freshness", "health", "latency")
+            if metric.metadata.get("breached") is False and any(word in name for word in indicators):
+                healthy.append(metric)
+
+        comparisons = [
+            (errors, passed, "Error logs conflict with a successful run.", "high"),
+            (failed, passed, "Both failed and successful runs were recorded.", "medium"),
+            (errors, healthy, "Error logs conflict with healthy metrics.", "medium"),
+            (passed, breached, "A run succeeded while a metric exceeded its limit.", "medium"),
+        ]
+        for left, right, message, severity in comparisons:
+            if left and right:
+                conflicts.append(ContradictionRecord(
+                    contradiction_id=f"CON-{len(conflicts)+1:03d}", component=component,
+                    description=f"{component}: {message}", severity=severity,
+                    evidence_ids=[e.evidence_id for e in left[:2] + right[:2]],
+                ))
+    return conflicts
 
 
 class HypothesisEngine:
-    """Generates candidate hypotheses from playbooks and verifies each against evidence."""
+    def generate_and_evaluate(self, playbook, evidence):
+        records = [e for e in evidence if "prompt_injection_detected" not in e.flags]
+        conflicts = detect_contradictions(records)
+        results = []
 
-    def generate_and_evaluate(
-        self,
-        bundle: IncidentBundle,
-        playbook: Playbook,
-        evidence: list[EvidenceRecord],
-        first_affected_component: str | None = None,
-    ) -> tuple[list[HypothesisRecord], list[ContradictionRecord]]:
-        contradictions = self.detect_contradictions(evidence)
-        hypotheses: list[HypothesisRecord] = []
-        idx = 1
+        def add(description, outcome, source=playbook.id):
+            results.append(HypothesisRecord(
+                hypothesis_id=f"HYP-{len(results)+1:03d}", description=description,
+                source_playbook=source, **outcome,
+            ))
 
-        # 1. Playbook-driven hypotheses
-        for tpl in playbook.hypothesis_templates:
-            hyp = self._evaluate_template(
-                hyp_id=f"HYP-{idx:03d}",
-                description=tpl.description,
-                signals=tpl.evidence_signals,
-                expected_sources=tpl.expected_sources,
-                evidence=evidence,
-                playbook_id=playbook.id,
-                contradictions=contradictions,
-            )
-            hypotheses.append(hyp)
-            idx += 1
+        for template in playbook.hypothesis_templates:
+            add(template.description, check_clues(template, records, conflicts))
 
-        # 2. Always evaluate unrelated deployment/change check when change_history or git_commits exist
-        #    (prevents blindly blaming recent deployments without causal evidence - S10!)
-        has_deploy_or_commit = any(
-            ev.source in {"change_history", "git_commits"}
-            and "prompt_injection_detected" not in ev.flags
-            and any(k in ev.content.lower() for k in ("deploy", "release", "rollout", "commit", "merge"))
-            for ev in evidence
-        )
-        already_mentions_deploy = any("deployment" in h.description.lower() or "commit" in h.description.lower() for h in hypotheses)
-        if has_deploy_or_commit and not already_mentions_deploy:
-            hyp = self._evaluate_deployment_causality(
-                hyp_id=f"HYP-{idx:03d}",
-                evidence=evidence,
-                first_affected_component=first_affected_component,
-                playbook_id=playbook.id,
-            )
-            hypotheses.append(hyp)
-            idx += 1
+        descriptions = " ".join(h.description.lower() for h in results)
+        changes = []
+        for item in records:
+            if item.source in {"change_history", "git_commits"}:
+                if any(word in item.content.lower() for word in ("deploy", "release", "rollout", "commit", "merge")):
+                    changes.append(item)
+        if changes and "deployment" not in descriptions and "commit" not in descriptions:
+            add("A recent deployment contributed to the failure", check_deployment(changes, records))
+        if playbook.id != "auth_permissions_connectivity" and "database connectivity" not in descriptions:
+            add(NETWORK.description, check_clues(NETWORK, records, conflicts), "baseline_check")
 
-        # 3. Standard alternative baseline hypothesis if not already included
-        if not any("database connectivity" in h.description.lower() for h in hypotheses) and playbook.id != "auth_permissions_connectivity":
-            db_hyp = self._evaluate_template(
-                hyp_id=f"HYP-{idx:03d}",
-                description="Database connectivity or network failure prevented downstream writes",
-                signals=["connection refused", "database unreachable", "pool exhausted", "tcp timeout", "dns"],
-                expected_sources=["error_logs", "metrics"],
-                evidence=evidence,
-                playbook_id="baseline_check",
-                contradictions=contradictions,
-            )
-            hypotheses.append(db_hyp)
-
-        # Sort supported first, then inconclusive, unverified, rejected; tie-break by score
-        status_rank = {"supported": 0, "inconclusive": 1, "unverified": 2, "rejected": 3}
-        hypotheses.sort(key=lambda h: (status_rank.get(h.status, 4), -h.score))
-        return hypotheses, contradictions
-
-    def _evaluate_template(
-        self,
-        hyp_id: str,
-        description: str,
-        signals: list[str],
-        expected_sources: list[str],
-        evidence: list[EvidenceRecord],
-        playbook_id: str,
-        contradictions: list[ContradictionRecord],
-    ) -> HypothesisRecord:
-        if not evidence:
-            return HypothesisRecord(
-                hypothesis_id=hyp_id,
-                description=description,
-                status="unverified",
-                evidence_ids=[],
-                score=0.0,
-                reasoning="No evidence records available to verify this hypothesis.",
-                source_playbook=playbook_id,
-            )
-
-        matched_ids: list[str] = []
-        matched_sources: set[str] = set()
-        strong_signal_hits = 0
-        contra_ids: list[str] = []
-
-        for ev in evidence:
-            if "prompt_injection_detected" in ev.flags:
-                continue
-            haystack = f"{ev.description} {ev.content}".lower()
-
-            if not signals:
-                # Fallback insufficient-telemetry hypothesis
-                continue
-
-            hits = [sig for sig in signals if sig in haystack]
-            if hits:
-                # Avoid marking a change/deployment as supporting if it explicitly targets an unrelated service or has no error alignment
-                matched_ids.append(ev.evidence_id)
-                matched_sources.add(ev.source)
-                if ev.source in {"error_logs", "pipeline_execution_history", "source_data", "change_history", "metrics"}:
-                    strong_signal_hits += len(hits)
-
-        # Check contradictions touching matched evidence
-        for contra in contradictions:
-            if set(contra.evidence_ids) & set(matched_ids):
-                for cid in contra.evidence_ids:
-                    if cid not in contra_ids and cid not in matched_ids:
-                        contra_ids.append(cid)
-
-        # Special handling for fallback "insufficient telemetry" hypothesis
-        if not signals and "insufficient" in description.lower():
-            telemetry_present = any(ev.source in {"error_logs", "pipeline_execution_history", "metrics"} for ev in evidence)
-            if not telemetry_present:
-                return HypothesisRecord(
-                    hypothesis_id=hyp_id,
-                    description=description,
-                    status="supported",
-                    evidence_ids=[ev.evidence_id for ev in evidence[:3]],
-                    score=0.72,
-                    reasoning="Core runtime telemetry (logs, metrics, pipeline runs) is missing or insufficient.",
-                    source_playbook=playbook_id,
-                )
-            return HypothesisRecord(
-                hypothesis_id=hyp_id,
-                description=description,
-                status="rejected",
-                evidence_ids=[],
-                score=0.1,
-                reasoning="Sufficient runtime telemetry records were retrieved for evaluation.",
-                source_playbook=playbook_id,
-            )
-
-        # Check for explicit healthy evidence contradicting this hypothesis
-        healthy_evidence = [
-            ev for ev in evidence
-            if (ev.source == "pipeline_execution_history" and str(ev.metadata.get("status", "")).upper() in {"SUCCESS", "SUCCEEDED", "COMPLETED"})
-            or (ev.source == "metrics" and ev.metadata.get("breached") is False)
-        ]
-
-        if not matched_ids:
-            sources_present = any(ev.source in expected_sources for ev in evidence)
-            if sources_present and healthy_evidence and strong_signal_hits == 0:
-                status = "inconclusive"
-                reasoning = (
-                    f"Available records from {', '.join(sorted(set(expected_sources)))} did not show signals "
-                    "supporting this hypothesis."
-                )
-                score = 0.1
-            elif not sources_present:
-                status = "unverified"
-                reasoning = (
-                    f"Expected evidence sources ({', '.join(expected_sources)}) were unavailable to test this hypothesis."
-                )
-                score = 0.05
-            else:
-                status = "inconclusive"
-                reasoning = "No retrieved evidence matched the diagnostic signatures for this hypothesis."
-                score = 0.12
-            return HypothesisRecord(
-                hypothesis_id=hyp_id,
-                description=description,
-                status=status,  # type: ignore[arg-type]
-                evidence_ids=[],
-                score=score,
-                reasoning=reasoning,
-                source_playbook=playbook_id,
-            )
-
-        # Score based on matched records, source diversity, and contradiction penalty
-        raw_score = min(0.95, 0.35 + 0.18 * len(matched_ids) + 0.14 * len(matched_sources))
-        if contra_ids:
-            raw_score = max(0.3, raw_score - 0.25)
-
-        if contra_ids and len(matched_ids) <= 2:
-            status = "inconclusive"
-            reasoning = (
-                f"Matched {len(matched_ids)} record(s) across {', '.join(sorted(matched_sources))}, "
-                "but conflicting evidence reduces certainty."
-            )
-        elif (len(matched_ids) >= 2 and len(matched_sources) >= 2) or (
-            len(matched_ids) >= 1 and strong_signal_hits >= 2 and any(
-                s in {"error_logs", "pipeline_execution_history", "source_data"} for s in matched_sources
-            )
-        ) or raw_score >= 0.65:
-            status = "supported"
-            reasoning = (
-                f"Supported by {len(matched_ids)} evidence record(s) across "
-                f"{', '.join(sorted(matched_sources))}."
-            )
-        else:
-            status = "inconclusive"
-            reasoning = (
-                f"Partial match ({len(matched_ids)} record(s) in {', '.join(sorted(matched_sources))}); "
-                "additional corroborating evidence is needed."
-            )
-
-        return HypothesisRecord(
-            hypothesis_id=hyp_id,
-            description=description,
-            status=status,  # type: ignore[arg-type]
-            evidence_ids=matched_ids,
-            contradicting_evidence_ids=contra_ids,
-            score=round(raw_score, 2),
-            reasoning=reasoning,
-            source_playbook=playbook_id,
-        )
-
-    def _evaluate_deployment_causality(
-        self,
-        hyp_id: str,
-        evidence: list[EvidenceRecord],
-        first_affected_component: str | None,
-        playbook_id: str,
-    ) -> HypothesisRecord:
-        """Strictly require component/causal overlap before blaming a recent deployment (S10)."""
-        change_evs = [
-            ev for ev in evidence
-            if ev.source in {"change_history", "git_commits"}
-            and any(k in ev.content.lower() for k in ("deploy", "release", "rollout", "commit", "merge"))
-        ]
-        error_evs = [ev for ev in evidence if ev.source in {"error_logs", "pipeline_execution_history"}]
-
-        if not change_evs:
-            return HypothesisRecord(
-                hypothesis_id=hyp_id,
-                description="Recent deployment or code release caused the incident",
-                status="unverified",
-                evidence_ids=[],
-                score=0.0,
-                reasoning="No deployment or commit evidence was retrieved.",
-                source_playbook=playbook_id,
-            )
-
-        # Check component overlap AND token/causal overlap (excluding generic stop words)
-        error_comps = {e.component.lower() for e in error_evs}
-        if first_affected_component:
-            error_comps.add(first_affected_component.lower())
-        error_tokens = self._significant_tokens(" ".join(e.content for e in error_evs))
-
-        causal_matches: list[str] = []
-        non_causal: list[str] = []
-        for chg in change_evs:
-            comp_match = chg.component.lower() in error_comps
-            chg_tokens = self._significant_tokens(chg.content)
-            # Exclude generic words like deploy/updated/service/change
-            shared = (chg_tokens & error_tokens) - {
-                "deploy", "deployed", "deployment", "release", "updated", "update",
-                "change", "changed", "service", "pipeline", "component", "production",
-                "version", "completed", "success", "normal", "minor", "patch",
-            }
-            if comp_match and shared:
-                # Ensure deployment timestamp is not strictly after the first error
-                chg_dt = parse_timestamp(chg.timestamp)
-                err_dts = [parse_timestamp(e.timestamp) for e in error_evs if e.timestamp]
-                err_dts = [d for d in err_dts if d is not None]
-                if chg_dt is None or not err_dts or chg_dt <= max(err_dts):
-                    causal_matches.append(chg.evidence_id)
-                else:
-                    non_causal.append(chg.evidence_id)
-            else:
-                non_causal.append(chg.evidence_id)
-
-        if causal_matches:
-            return HypothesisRecord(
-                hypothesis_id=hyp_id,
-                description="Recent deployment or code change directly caused the failure",
-                status="supported",
-                evidence_ids=causal_matches + [e.evidence_id for e in error_evs[:2]],
-                score=0.78,
-                reasoning="Change component and technical details overlap with observed runtime failure evidence.",
-                source_playbook=playbook_id,
-            )
-
-        return HypothesisRecord(
-            hypothesis_id=hyp_id,
-            description="Recent deployment caused the incident (temporal coincidence check)",
-            status="rejected" if non_causal and error_evs else "inconclusive",
-            evidence_ids=[],
-            contradicting_evidence_ids=non_causal,
-            score=0.15,
-            reasoning=(
-                "A recent deployment occurred, but it lacks causal or component-level alignment with the observed "
-                "failure evidence; correlation alone does not establish causation."
-            ),
-            source_playbook=playbook_id,
-        )
-
-    @staticmethod
-    def detect_contradictions(evidence: list[EvidenceRecord]) -> list[ContradictionRecord]:
-        """Detect conflicting statements across logs, pipeline runs, and metrics (S04)."""
-        contradictions: list[ContradictionRecord] = []
-        by_component: dict[str, list[EvidenceRecord]] = {}
-        for ev in evidence:
-            if "prompt_injection_detected" in ev.flags:
-                continue
-            by_component.setdefault(ev.component.lower(), []).append(ev)
-
-        c_idx = 1
-        for comp, items in by_component.items():
-            error_items = [
-                e for e in items
-                if e.source == "error_logs"
-                and any(k in e.description.lower() for k in ("fail", "error", "fatal", "crash", "exception", "unavailable", "denied"))
-            ]
-            healthy_runs = [
-                e for e in items
-                if e.source == "pipeline_execution_history"
-                and str(e.metadata.get("status", "")).upper() in {"SUCCESS", "SUCCEEDED", "COMPLETED", "HEALTHY"}
-            ]
-            failed_runs = [
-                e for e in items
-                if e.source == "pipeline_execution_history" and e.metadata.get("failed")
-            ]
-            healthy_metrics = [
-                e for e in items
-                if e.source == "metrics" and e.metadata.get("breached") is False
-            ]
-            breached_metrics = [
-                e for e in items
-                if e.source == "metrics" and e.metadata.get("breached") is True
-            ]
-
-            if error_items and healthy_runs:
-                contradictions.append(
-                    ContradictionRecord(
-                        contradiction_id=f"CON-{c_idx:03d}",
-                        component=comp,
-                        description=(
-                            f"Component '{comp}' has error log failures contradicting "
-                            "pipeline execution history reporting SUCCESS."
-                        ),
-                        evidence_ids=[e.evidence_id for e in error_items[:2] + healthy_runs[:2]],
-                        severity="high",
-                    )
-                )
-                c_idx += 1
-
-            if failed_runs and healthy_runs:
-                contradictions.append(
-                    ContradictionRecord(
-                        contradiction_id=f"CON-{c_idx:03d}",
-                        component=comp,
-                        description=(
-                            f"Component '{comp}' shows conflicting pipeline execution statuses "
-                            "(both FAILED and SUCCESS)."
-                        ),
-                        evidence_ids=[e.evidence_id for e in failed_runs[:2] + healthy_runs[:2]],
-                        severity="medium",
-                    )
-                )
-                c_idx += 1
-
-            if error_items and healthy_metrics:
-                # Check if metric directly asserts healthy availability/error_rate/latency/freshness
-                availability_healthy = [
-                    m for m in healthy_metrics
-                    if any(k in str(m.metadata.get("metric_name", "")).lower() for k in ("error", "success", "availability", "uptime", "freshness", "health", "latency"))
-                ]
-                if availability_healthy:
-                    contradictions.append(
-                        ContradictionRecord(
-                            contradiction_id=f"CON-{c_idx:03d}",
-                            component=comp,
-                            description=(
-                                f"Component '{comp}' reports error logs while key health metrics "
-                                "remain within expected normal thresholds."
-                            ),
-                            evidence_ids=[e.evidence_id for e in error_items[:2] + availability_healthy[:2]],
-                            severity="medium",
-                        )
-                    )
-                    c_idx += 1
-
-            if healthy_runs and breached_metrics:
-                contradictions.append(
-                    ContradictionRecord(
-                        contradiction_id=f"CON-{c_idx:03d}",
-                        component=comp,
-                        description=(
-                            f"Component '{comp}' pipeline run reports SUCCESS while operational metrics "
-                            "exceed expected thresholds."
-                        ),
-                        evidence_ids=[e.evidence_id for e in healthy_runs[:2] + breached_metrics[:2]],
-                        severity="medium",
-                    )
-                )
-                c_idx += 1
-
-        return contradictions
-
-    @staticmethod
-    def _significant_tokens(text: str) -> set[str]:
-        import re
-        words = re.findall(r"[a-zA-Z0-9_]{4,}", text.lower())
-        stop = {"this", "that", "with", "from", "have", "were", "been", "into", "over", "after", "before", "error", "failed", "failure"}
-        return {w for w in words if w not in stop}
+        order = ["supported", "inconclusive", "unverified", "rejected"]
+        results.sort(key=lambda h: (order.index(h.status), -h.score))
+        return results, conflicts
 
 
 hypothesis_engine = HypothesisEngine()

@@ -2,6 +2,17 @@
 # Adding a new failure class requires ONLY adding an entry here;
 # the reusable investigation engine loads and registers it dynamically.
 
+# Extra checks when evidence conflicts or confidence is low.
+investigation:
+  follow_up_confidence: 0.72
+  follow_up_sources:
+    - git_commits
+    - configuration
+    - change_history
+    - source_data
+    - pipeline_metadata
+    - past_incidents
+
 # A broad alert is a weaker clue than a specific alert or an error log.
 classification:
   minimum_score: 1.5
@@ -115,7 +126,6 @@ playbooks:
     dependency_checks:
       - trace_upstream_first_failure
       - identify_downstream_stale_assets
-    fallback_eligible: true
 
   - id: schema_or_data_contract
     display_name: "Schema or Data-Contract Change"
@@ -200,7 +210,6 @@ playbooks:
     dependency_checks:
       - identify_schema_producer_and_consumers
       - trace_downstream_freshness_impact
-    fallback_eligible: true
 
   - id: sql_or_transformation_error
     display_name: "SQL or Transformation Error"
@@ -287,7 +296,6 @@ playbooks:
     dependency_checks:
       - trace_upstream_table_metadata
       - trace_downstream_mart_and_dashboard_impact
-    fallback_eligible: true
 
   - id: gcp_service_degradation
     display_name: "GCP Service Degradation or Misconfiguration"
@@ -388,7 +396,6 @@ playbooks:
     dependency_checks:
       - check_shared_cloud_service_consumers
       - trace_downstream_pipeline_and_analytics_impact
-    fallback_eligible: true
 
   - id: auth_permissions_connectivity
     display_name: "Authentication, Permissions & Connectivity"
@@ -486,7 +493,6 @@ playbooks:
     dependency_checks:
       - identify_blocked_boundary_component
       - trace_downstream_dependents
-    fallback_eligible: true
 
   - id: infra_or_config_change
     display_name: "Infrastructure or Configuration Change"
@@ -584,7 +590,6 @@ playbooks:
     dependency_checks:
       - correlate_change_timestamp_with_first_error
       - map_config_blast_radius
-    fallback_eligible: true
 
   - id: api_rate_limit_dependency
     display_name: "API Failures, Rate Limits & Dependency Issues"
@@ -678,7 +683,6 @@ playbooks:
     dependency_checks:
       - isolate_external_dependency_node
       - trace_downstream_pipeline_and_api_consumers
-    fallback_eligible: true
 
   - id: data_quality_source_condition
     display_name: "Data-Quality or Unexpected Source-Data Condition"
@@ -773,7 +777,6 @@ playbooks:
     dependency_checks:
       - identify_originating_source_feed
       - flag_contaminated_downstream_tables
-    fallback_eligible: true
 
   - id: app_or_framework_defect
     display_name: "Framework or Application-Code Defect"
@@ -875,7 +878,6 @@ playbooks:
     dependency_checks:
       - trace_exception_origin_service
       - trace_downstream_callers_impacted
-    fallback_eligible: true
 
   - id: unknown_fallback
     display_name: "Unknown / Unclassified Failure (Fallback)"
@@ -938,4 +940,3 @@ playbooks:
     dependency_checks:
       - trace_full_component_graph
       - identify_earliest_anomalous_node
-    fallback_eligible: false

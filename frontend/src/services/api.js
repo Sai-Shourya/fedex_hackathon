@@ -30,15 +30,14 @@ async function request(path, options = {}) {
   return data;
 }
 
+function incidentPath(id, suffix = '') {
+  return `/api/incidents/${encodeURIComponent(id)}${suffix}`;
+}
+
 export const api = {
   getHealth: () => request('/api/health'),
   getStats: () => request('/api/incidents/stats/summary'),
-  listIncidents: () => request('/api/incidents'),
-  getIncidentBundle: (incidentId) => request(`/api/incidents/${encodeURIComponent(incidentId)}`),
-  getDiagnosis: (incidentId) => request(`/api/incidents/${encodeURIComponent(incidentId)}/diagnosis`),
-  getReport: (incidentId) => request(`/api/incidents/${encodeURIComponent(incidentId)}/report`),
-  getTrace: (incidentId) => request(`/api/incidents/${encodeURIComponent(incidentId)}/trace`),
-  getEvidence: (incidentId) => request(`/api/incidents/${encodeURIComponent(incidentId)}/evidence`),
+  getDiagnosis: (incidentId) => request(incidentPath(incidentId, '/diagnosis')),
   listSamples: () => request('/api/samples'),
   getSample: (category, filename) =>
     request(`/api/samples/${encodeURIComponent(category)}/${encodeURIComponent(filename)}`),
@@ -55,7 +54,7 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   reinvestigateIncident: (incidentId) =>
-    request(`/api/incidents/${encodeURIComponent(incidentId)}/investigate`, {
+    request(incidentPath(incidentId, '/investigate'), {
       method: 'POST',
     }),
 };

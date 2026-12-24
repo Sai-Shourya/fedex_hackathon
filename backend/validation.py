@@ -69,33 +69,24 @@ class ConfidenceCalculator:
         if supported:
             score += min(0.20, 0.12 + 0.04 * len(supported[0].evidence_ids))
 
-        # Penalties for honest uncertainty
-        penalties: dict[str, float] = {}
+        # Keep the deductions in the report so the score can be explained.
+        penalties = {}
         if contradictions:
-            p = min(0.32, 0.18 * len(contradictions))
-            score -= p
-            penalties["contradictions"] = round(-p, 2)
+            penalties["contradictions"] = -min(0.32, 0.18 * len(contradictions))
         if missing_evidence:
-            p = min(0.24, 0.06 * len(missing_evidence))
-            score -= p
-            penalties["missing_evidence"] = round(-p, 2)
+            penalties["missing_evidence"] = -min(0.24, 0.06 * len(missing_evidence))
         if used_fallback_class:
-            score -= 0.18
             penalties["unknown_failure_class"] = -0.18
-        if len(supported) > 1 and (
-            abs(supported[0].score - supported[1].score) <= 0.22 or len(supported) >= 3
-        ):
-            # Competing plausible hypotheses -> reduce certainty honestly
-            score -= 0.12
-            penalties["competing_hypotheses"] = -0.12
         if not supported:
-            score -= 0.22
             penalties["no_supported_hypothesis"] = -0.22
-        if untimestamped_count > 0 and evidence:
-            ratio = untimestamped_count / len(evidence)
-            if ratio > 0.4:
-                score -= 0.08
-                penalties["missing_timestamps"] = -0.08
+        elif len(supported) > 1:
+            gap = abs(supported[0].score - supported[1].score)
+            if gap <= 0.22 or len(supported) >= 3:
+                penalties["competing_hypotheses"] = -0.12
+        if untimestamped_count > 0.4 * len(evidence):
+            penalties["missing_timestamps"] = -0.08
+        for deduction in penalties.values():
+            score += deduction
 
         score = round(max(0.10, min(0.96, score)), 2)
         level = self._to_level(score)

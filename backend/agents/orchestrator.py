@@ -7,6 +7,7 @@ renders the human-readable report directly from the structured DiagnosisOutput.
 from __future__ import annotations
 
 import time
+from collections import Counter
 
 from backend.agents.detection_agent import detection_agent
 from backend.agents.diagnosis_agent import diagnosis_agent
@@ -17,7 +18,6 @@ from backend.schemas import (
     ExecutionMetadata,
     IncidentBundle,
     InvestigationResult,
-    Round2Hooks,
 )
 
 logger = get_logger(__name__)
@@ -86,6 +86,10 @@ def build_human_readable_report(output: DiagnosisOutput) -> str:
         "",
         "## 5. Execution Metadata",
         f"- **Tools Called:** {', '.join(meta.tools_called) or 'none'}",
+        f"- **Evidence tool calls:** {meta.tool_calls}",
+        f"- **Model requests:** {meta.model_calls}",
+        f"- **Tokens:** {meta.token_usage or ('unreported' if meta.model_calls else 0)}",
+        f"- **CPU seconds:** {meta.cpu_seconds}",
         f"- **Investigation Iterations:** {meta.investigation_iterations}",
         f"- **Execution Time:** {meta.execution_time_seconds:.4f}s",
         f"- **Model / Mode:** `{meta.model_name}` (`{meta.llm_mode}`)",
@@ -105,6 +109,9 @@ class IncidentOrchestrator:
 
     def run(self, bundle: IncidentBundle) -> DiagnosisOutput:
         start_time = time.perf_counter()
+        cpu_start = time.process_time()
+        model_calls = 0
+        tokens = Counter()
         # 1. Detect the incident. Reuse the evidence already collected here.
         detection, initial, tools = detection_agent.detect(bundle)
         all_tools = list(tools)
@@ -139,6 +146,9 @@ class IncidentOrchestrator:
             # Stage 3: Diagnose & validate evidence grounding
             diagnosis, llm_res = diagnosis_agent.diagnose(bundle, detection, investigation)
 
+            model_calls += int(llm_res.attempted)
+            tokens.update(llm_res.token_usage or {})
+
             # Stop when another pass cannot bring in new evidence.
             if detection.classification_status in {"false_alarm", "insufficient_information"}:
                 break
@@ -165,7 +175,10 @@ class IncidentOrchestrator:
             llm_mode=llm_res.llm_mode,
             prompt_version=self.settings.prompt_version,
             random_seed=self.settings.llm_random_seed,
-            token_usage=llm_res.token_usage,
+            token_usage=dict(tokens) or None,
+            model_calls=model_calls,
+            tool_calls=len(all_tools),
+            cpu_seconds=round(time.process_time() - cpu_start, 5),
             read_only_enforced=True,
             data_origins_used=data_origins,
             timestamp=utc_now_iso(),
@@ -177,7 +190,6 @@ class IncidentOrchestrator:
             investigation=investigation,
             diagnosis=diagnosis,
             execution_metadata=metadata,
-            round2_hooks=Round2Hooks(),
         )
         output.human_readable_report = build_human_readable_report(output)
         return output

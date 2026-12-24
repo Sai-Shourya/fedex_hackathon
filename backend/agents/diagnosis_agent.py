@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from backend.config import load_yaml_config
+from backend.investigation.playbook_manager import playbook_manager
 from backend.llm import LLMRefinementResult, llm_provider
 from backend.schemas import (
     DetectionResult,
@@ -19,7 +19,7 @@ class DiagnosisAgent:
     """Produces evidence-grounded root-cause diagnosis and honest uncertainty reporting."""
 
     def __init__(self):
-        self.rules = load_yaml_config("settings.yaml")["investigation"]
+        self.rules = playbook_manager.investigation_rules
 
     @staticmethod
     def _skipped_llm():
@@ -65,67 +65,58 @@ class DiagnosisAgent:
                 "excluded from chronological ordering without fabricating dates."
             )
 
-        # Case 1: False alarm
-        if detection.classification_status == "false_alarm":
+        # Both outcomes stop before the model call. Only the explanation differs.
+        status = detection.classification_status
+        if status in {"false_alarm", "insufficient_information"}:
             supporting_ids = [ev.evidence_id for ev in evidence[:5]]
-            conf = confidence_calculator.calculate(
-                classification_status="false_alarm",
+            confidence = confidence_calculator.calculate(
+                classification_status=status,
                 evidence=evidence,
                 hypotheses=hypotheses,
                 contradictions=investigation.contradictions,
                 missing_evidence=missing_evidence,
-                used_fallback_class=False,
+                used_fallback_class=status == "insufficient_information",
             )
-            diag = RootCauseDiagnosis(
-                symptom=symptom,
-                immediate_failure="No active failure confirmed in retrieved telemetry",
-                root_cause="Alert appears to be a false alarm; observed logs, runs, or metrics indicate healthy operation.",
-                downstream_consequences=[],
-                causal_chain=[
+            if status == "false_alarm":
+                failure = "No active failure confirmed in retrieved telemetry"
+                cause = "Alert appears to be a false alarm; observed logs, runs, or metrics indicate healthy operation."
+                chain = [
                     f"Alert '{primary_alert.type}' fired for '{primary_alert.component}'",
                     "Retrieved telemetry showed healthy status with no failure corroboration",
                     "Incident classified as false alarm pending any new error signals",
-                ],
-                confidence=conf,
+                ]
+            else:
+                failure = "Unable to verify immediate failure due to missing runtime evidence"
+                cause = "Insufficient evidence to determine a root cause without speculating."
+                chain = [
+                    f"Alert '{primary_alert.type}' received for '{primary_alert.component}'",
+                    "Required runtime telemetry (logs, metrics, or pipeline runs) is missing or empty",
+                    "Diagnosis halted honestly with low confidence",
+                ]
+                missing_evidence = missing_evidence or ["logs", "metrics", "pipeline_runs"]
+                uncertainties.append("Additional telemetry is required before root cause can be established.")
+
+            diag = RootCauseDiagnosis(
+                symptom=symptom,
+                immediate_failure=failure,
+                root_cause=cause,
+                downstream_consequences=[],
+                causal_chain=chain,
+                confidence=confidence,
                 evidence_ids=supporting_ids,
-                claim_evidence={"symptom": alert_evidence_ids, "immediate_failure": supporting_ids, "root_cause": supporting_ids, "causal_chain": supporting_ids},
+                claim_evidence={
+                    "symptom": alert_evidence_ids,
+                    "immediate_failure": supporting_ids,
+                    "root_cause": supporting_ids,
+                    "causal_chain": supporting_ids,
+                },
                 missing_evidence=missing_evidence,
                 uncertainties=uncertainties,
             )
             self._apply_validation(detection, investigation, diag)
             return diag, self._skipped_llm()
 
-        # Case 2: Insufficient information
-        if detection.classification_status == "insufficient_information":
-            supporting_ids = [ev.evidence_id for ev in evidence[:5]]
-            conf = confidence_calculator.calculate(
-                classification_status="insufficient_information",
-                evidence=evidence,
-                hypotheses=hypotheses,
-                contradictions=investigation.contradictions,
-                missing_evidence=missing_evidence,
-                used_fallback_class=True,
-            )
-            diag = RootCauseDiagnosis(
-                symptom=symptom,
-                immediate_failure="Unable to verify immediate failure due to missing runtime evidence",
-                root_cause="Insufficient evidence to determine a root cause without speculating.",
-                downstream_consequences=[],
-                causal_chain=[
-                    f"Alert '{primary_alert.type}' received for '{primary_alert.component}'",
-                    "Required runtime telemetry (logs, metrics, or pipeline runs) is missing or empty",
-                    "Diagnosis halted honestly with low confidence",
-                ],
-                confidence=conf,
-                evidence_ids=supporting_ids,
-                claim_evidence={"symptom": alert_evidence_ids, "immediate_failure": supporting_ids, "root_cause": supporting_ids, "causal_chain": supporting_ids},
-                missing_evidence=missing_evidence or ["logs", "metrics", "pipeline_runs"],
-                uncertainties=uncertainties + ["Additional telemetry is required before root cause can be established."],
-            )
-            self._apply_validation(detection, investigation, diag)
-            return diag, self._skipped_llm()
-
-        # Case 3: Confirmed / Suspected Incident
+        # Confirmed or suspected incident
         supported_hyps = [h for h in hypotheses if h.status == "supported"]
         inconclusive_hyps = [h for h in hypotheses if h.status == "inconclusive"]
         used_fallback = investigation.playbook_used == "unknown_fallback"
@@ -266,32 +257,25 @@ class DiagnosisAgent:
 
     @staticmethod
     def _extract_immediate_failure(first_comp: str, evidence: list[EvidenceRecord], fallback_msg: str) -> str:
-        # Prefer error logs or failed pipeline runs on the first affected component
-        for ev in evidence:
-            if "prompt_injection_detected" in ev.flags:
+        # Prefer a direct error on the earliest affected service.
+        failures = {}
+        for item in evidence:
+            if "prompt_injection_detected" in item.flags:
                 continue
-            if ev.source == "error_logs" and ev.component == first_comp:
-                return f"Component '{first_comp}' logged error: {ev.description}"
-        for ev in evidence:
-            if "prompt_injection_detected" in ev.flags:
-                continue
-            if ev.source == "pipeline_execution_history" and ev.metadata.get("failed"):
-                return f"Pipeline failure observed on '{ev.component}': {ev.description}"
-        for ev in evidence:
-            if "prompt_injection_detected" in ev.flags:
-                continue
-            if ev.source == "error_logs":
-                return f"Component '{ev.component}' logged error: {ev.description}"
-        for ev in evidence:
-            if "prompt_injection_detected" in ev.flags:
-                continue
-            if ev.source == "source_data" and ev.metadata.get("has_anomaly"):
-                return f"Source data anomaly detected on '{ev.component}': {ev.description}"
-        for ev in evidence:
-            if "prompt_injection_detected" in ev.flags:
-                continue
-            if ev.source == "metrics" and ev.metadata.get("breached"):
-                return f"Operational metric breached on '{ev.component}': {ev.description}"
+            if item.source == "error_logs":
+                message = f"Component '{item.component}' logged error: {item.description}"
+                if item.component == first_comp:
+                    return message
+                failures.setdefault("log", message)
+            elif item.source == "pipeline_execution_history" and item.metadata.get("failed"):
+                failures.setdefault("run", f"Pipeline failure observed on '{item.component}': {item.description}")
+            elif item.source == "source_data" and item.metadata.get("has_anomaly"):
+                failures.setdefault("data", f"Source data anomaly detected on '{item.component}': {item.description}")
+            elif item.source == "metrics" and item.metadata.get("breached"):
+                failures.setdefault("metric", f"Operational metric breached on '{item.component}': {item.description}")
+        for source in ("run", "log", "data", "metric"):
+            if source in failures:
+                return failures[source]
         return f"Observed failure condition on '{first_comp}': {fallback_msg}"
 
     @staticmethod

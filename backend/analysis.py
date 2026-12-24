@@ -26,23 +26,6 @@ class AlertCorrelator:
 
     def group_alerts(self, bundle: IncidentBundle) -> tuple[list[AlertGroup], bool]:
         alerts = bundle.all_alerts()
-        if len(alerts) <= 1:
-            primary = alerts[0]
-            return (
-                [
-                    AlertGroup(
-                        group_id="GRP-001",
-                        primary_component=primary.component,
-                        alert_count=1,
-                        alert_types=[primary.type],
-                        alert_messages=[primary.message],
-                        correlation_reason="Single incoming alert",
-                        is_primary_incident_group=True,
-                    )
-                ],
-                False,
-            )
-
         # Build undirected adjacency map from declared dependencies
         undirected: dict[str, set[str]] = {}
         for edge in bundle.dependencies:
@@ -67,20 +50,15 @@ class AlertCorrelator:
             return False
 
         def are_related(a: AlertInfo, b: AlertInfo) -> tuple[bool, str]:
-            # Time check when both timestamps exist
-            diff_min = minutes_between(a.timestamp, b.timestamp)
-            time_far = diff_min is not None and diff_min > self.time_window_minutes
-
-            if a.component == b.component and not time_far:
+            # Alerts must be close in time and share a service or dependency.
+            minutes = minutes_between(a.timestamp, b.timestamp)
+            if minutes is not None and minutes > self.time_window_minutes:
+                return False, "Outside correlation window"
+            if a.component == b.component:
                 return True, f"Same component '{a.component}' within correlation window"
-            if connected(a.component, b.component) and not time_far:
+            if connected(a.component, b.component):
                 return True, f"Connected components ('{a.component}' and '{b.component}') within correlation window"
-            # Shared distinctive error tokens inside same time window (only when not separated by long time)
-            if not time_far and a.type == b.type and a.component.split("_")[0] == b.component.split("_")[0] and a.component != b.component:
-                # Avoid merging unrelated subsystems that happen to share generic prefixes without graph link
-                if len(a.component.split("_")[0]) > 4 and connected(a.component, b.component):
-                    return True, "Related subsystem alerts within window"
-            return False, "Unrelated components or outside correlation time window"
+            return False, "Unrelated components"
 
         # Connected-components clustering across alerts
         n = len(alerts)
@@ -106,7 +84,10 @@ class AlertCorrelator:
                         if reason not in reasons:
                             reasons.append(reason)
                         queue.append(j)
-            clusters.append((cluster, reasons or ["Standalone alert — no correlation evidence with other alerts"]))
+            if not reasons:
+                reason = "Single incoming alert" if n == 1 else "Standalone alert ? no correlation evidence with other alerts"
+                reasons.append(reason)
+            clusters.append((cluster, reasons))
 
         groups: list[AlertGroup] = []
         # Largest cluster first
@@ -267,105 +248,62 @@ class SeverityAssessor:
                 breakdown={"status_override": f"{classification_status} -> {override_level}"},
             )
 
-        breakdown: dict[str, Any] = {}
-        score = 0.0
+        # Each factor contributes points. Keep the explanation alongside the points.
+        rules = self.rules
+        alerts = bundle.all_alerts()
+        environment = (bundle.platform.environment or "production").lower()
+        weights = rules["alert_severity_weights"]
+        breakdown = {
+            "environment": {"value": environment, "points": rules["environment_weights"].get(environment, 10)},
+            "alert_severity": {"points": max(weights.get(a.severity.lower(), 4) for a in alerts)},
+        }
 
-        # 1. Environment factor
-        env = (bundle.platform.environment or "production").lower()
-        env_pts = float(self.rules.get("environment_weights", {}).get(env, 10))
-        score += env_pts
-        breakdown["environment"] = {"value": env, "points": env_pts}
+        messages = " ".join(a.message.lower() for a in alerts)
+        missed_deadline = any(word in messages for word in ("sla breach", "sla violated", "missed sla"))
+        if bundle.sla_breached or any(a.sla_breached for a in alerts) or missed_deadline:
+            breakdown["sla_breach"] = {"breached": True, "points": rules["sla_breach_bonus"]}
 
-        # 2. Highest reported alert severity
-        sev_weights = self.rules.get("alert_severity_weights", {})
-        max_alert_pts = max((float(sev_weights.get(a.severity.lower(), 4)) for a in bundle.all_alerts()), default=4.0)
-        score += max_alert_pts
-        breakdown["alert_severity"] = {"points": max_alert_pts}
+        # Use the largest metric breach so repeated alerts do not add extra points.
+        ratio = 0
+        for item in evidence:
+            if item.source == "metrics" and item.metadata.get("breached"):
+                ratio = max(ratio, item.metadata.get("breach_ratio") or 0)
+        if ratio > 1:
+            band = "ratio_gt_1x"
+            if ratio >= 3:
+                band = "ratio_gte_3x"
+            elif ratio >= 2:
+                band = "ratio_gte_2x"
+            breakdown["metric_breach"] = {"max_ratio": ratio, "points": rules["metric_breach_scoring"][band]}
 
-        # 3. SLA breach factor
-        sla_breached = bundle.sla_breached or any(bool(a.sla_breached) for a in bundle.all_alerts())
-        if not sla_breached:
-            alert_text = " ".join(a.message.lower() for a in bundle.all_alerts())
-            if "sla breach" in alert_text or "sla violated" in alert_text or "missed sla" in alert_text:
-                sla_breached = True
-        if sla_breached:
-            bonus = float(self.rules.get("sla_breach_bonus", 22))
-            score += bonus
-            breakdown["sla_breach"] = {"breached": True, "points": bonus}
+        count = len(dependency.affected_components)
+        band = "eq_1"
+        for limit in (2, 3, 5):
+            if count >= limit:
+                band = f"gte_{limit}"
+        breakdown["affected_components"] = {"count": count, "points": rules["affected_components_scoring"][band]}
 
-        # 4. Metric breach magnitude
-        max_ratio = 0.0
-        for ev in evidence:
-            if ev.source == "metrics" and ev.metadata.get("breached"):
-                ratio = ev.metadata.get("breach_ratio")
-                if isinstance(ratio, (int, float)) and ratio > max_ratio:
-                    max_ratio = float(ratio)
-        metric_rules = self.rules.get("metric_breach_scoring", {})
-        metric_pts = 0.0
-        if max_ratio >= 3.0:
-            metric_pts = float(metric_rules.get("ratio_gte_3x", 18))
-        elif max_ratio >= 2.0:
-            metric_pts = float(metric_rules.get("ratio_gte_2x", 12))
-        elif max_ratio > 1.0:
-            metric_pts = float(metric_rules.get("ratio_gt_1x", 7))
-        if metric_pts > 0:
-            score += metric_pts
-            breakdown["metric_breach"] = {"max_ratio": max_ratio, "points": metric_pts}
+        impact = rules["downstream_impact_scoring"]
+        first = dependency.first_affected_component or bundle.primary_alert().component
+        downstream = len(dependency.downstream_dependencies.get(first, []))
+        points = min(impact["max_downstream_node_bonus"], downstream * impact["per_downstream_node"])
+        breakdown["downstream_nodes"] = {"count": downstream, "points": points}
 
-        # 5. Affected components scope
-        aff_count = len(dependency.affected_components)
-        aff_rules = self.rules.get("affected_components_scoring", {})
-        if aff_count >= 5:
-            aff_pts = float(aff_rules.get("gte_5", 18))
-        elif aff_count >= 3:
-            aff_pts = float(aff_rules.get("gte_3", 12))
-        elif aff_count >= 2:
-            aff_pts = float(aff_rules.get("gte_2", 7))
-        else:
-            aff_pts = float(aff_rules.get("eq_1", 3))
-        score += aff_pts
-        breakdown["affected_components"] = {"count": aff_count, "points": aff_pts}
+        hints = [bundle.business_impact_hint or "", messages, bundle.platform.name]
+        hints.extend(a.business_impact or "" for a in alerts)
+        text = " ".join(hints).lower()
+        keywords = [word for word in impact["customer_facing_or_executive_keywords"] if word in text]
+        if keywords:
+            bonus = impact["business_impact_keyword_bonus"]
+            if len(keywords) == 1:
+                bonus = round(bonus * 0.6, 1)
+            breakdown["business_impact_keywords"] = {"matched": keywords[:5], "points": bonus}
 
-        # 6. Downstream impact & business keywords
-        ds_rules = self.rules.get("downstream_impact_scoring", {})
-        first_comp = dependency.first_affected_component or bundle.primary_alert().component
-        downstream_count = len(dependency.downstream_dependencies.get(first_comp, []))
-        ds_pts = min(
-            float(ds_rules.get("max_downstream_node_bonus", 16)),
-            downstream_count * float(ds_rules.get("per_downstream_node", 4)),
-        )
-        score += ds_pts
-        breakdown["downstream_nodes"] = {"count": downstream_count, "points": ds_pts}
-
-        combined_impact_text = " ".join(
-            [
-                bundle.business_impact_hint or "",
-                " ".join(a.business_impact or "" for a in bundle.all_alerts()),
-                " ".join(a.message for a in bundle.all_alerts()),
-                bundle.platform.name,
-            ]
-        ).lower()
-        kw_list = ds_rules.get("customer_facing_or_executive_keywords", [])
-        matched_biz_kws = [kw for kw in kw_list if kw in combined_impact_text]
-        if matched_biz_kws:
-            biz_pts = float(ds_rules.get("business_impact_keyword_bonus", 15))
-            # Scale gracefully if only generic shipment keyword appears
-            effective_pts = biz_pts if len(matched_biz_kws) >= 2 else round(biz_pts * 0.6, 1)
-            score += effective_pts
-            breakdown["business_impact_keywords"] = {"matched": matched_biz_kws[:5], "points": effective_pts}
-
-        capped = round(min(100.0, score), 1)
-        thresholds = self.rules.get("thresholds", {"critical": 75, "high": 55, "medium": 30})
-        if capped >= float(thresholds.get("critical", 75)):
-            level = "critical"
-        elif capped >= float(thresholds.get("high", 55)):
-            level = "high"
-        elif capped >= float(thresholds.get("medium", 30)):
-            level = "medium"
-        else:
-            level = "low"
-
-        return SeverityOutcome(level=level, score=capped, breakdown=breakdown)
+        score = round(min(100.0, sum(item["points"] for item in breakdown.values())), 1)
+        for level in ("critical", "high", "medium", "low"):
+            if score >= rules["thresholds"][level]:
+                return SeverityOutcome(level=level, score=score, breakdown=breakdown)
+        raise ValueError("Severity thresholds must cover scores starting at zero.")
 
 
 severity_assessor = SeverityAssessor()

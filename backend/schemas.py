@@ -387,6 +387,9 @@ class ExecutionMetadata(BaseModel):
     """Reproducibility and operational execution trace metadata."""
 
     tools_called: list[str] = Field(default_factory=list)
+    tool_calls: int = 0
+    model_calls: int = 0
+    cpu_seconds: float = 0.0
     investigation_iterations: int = 1
     execution_time_seconds: float = 0.0
     model_name: str = "deterministic-engine-v1"

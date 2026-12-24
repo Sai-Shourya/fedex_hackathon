@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Generator
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -131,18 +130,6 @@ def get_db_status(force_probe: bool = False) -> dict[str, object]:
         "backend": "postgresql" if dialect == "postgresql" else dialect,
         "error": None if _db_available else _db_last_error,
     }
-
-
-def get_session() -> Generator[Optional[Session], None, None]:
-    """Yield a SQLAlchemy Session when the database is available."""
-    if _session_factory is None or not _db_available:
-        yield None
-        return
-    session = _session_factory()
-    try:
-        yield session
-    finally:
-        session.close()
 
 
 def open_session() -> Optional[Session]:

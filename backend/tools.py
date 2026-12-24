@@ -10,7 +10,7 @@ from typing import Any
 
 from backend.config import DATA_DIR
 from backend.db.repository import incident_repository
-from backend.schemas import IncidentBundle
+from backend.schemas import IncidentBundle, LogEntry
 
 
 @dataclass
@@ -48,6 +48,14 @@ class ReadOnlyEvidenceTool(ABC):
     def fetch(self, bundle: IncidentBundle, include_local_fixtures: bool = False) -> list[RawEvidenceItem]:
         """Retrieve read-only evidence records for the supplied incident bundle."""
 
+    def item(self, source, record, description, relevance, *, content="", **metadata):
+        """Use the original component and timestamp so each clue remains traceable."""
+        return RawEvidenceItem(
+            source=source, component=record.component or "unknown",
+            description=description, content=content, timestamp=record.timestamp,
+            relevance=relevance, tool_name=self.tool_name, metadata=metadata,
+        )
+
     @staticmethod
     def _read_local_json_dir(subdir: str, incident_id: str) -> list[dict[str, Any]]:
         """Read matching fixture JSON files from data/<subdir>/ if explicitly enabled."""
@@ -60,15 +68,13 @@ class ReadOnlyEvidenceTool(ABC):
                 data = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError):
                 continue
-            if isinstance(data, dict):
-                if data.get("incident_id") == incident_id or subdir == "past_incidents":
-                    matches.append(data)
-            elif isinstance(data, list):
-                for entry in data:
-                    if isinstance(entry, dict) and (
-                        entry.get("incident_id") == incident_id or subdir == "past_incidents"
-                    ):
-                        matches.append(entry)
+            # A fixture can contain one record or a list of records.
+            records = data if isinstance(data, list) else [data]
+            for record in records:
+                if not isinstance(record, dict):
+                    continue
+                if subdir == "past_incidents" or record.get("incident_id") == incident_id:
+                    matches.append(record)
         return matches
 
 
@@ -82,25 +88,16 @@ class ConfigReaderTool(ReadOnlyEvidenceTool):
         items: list[RawEvidenceItem] = []
 
         for cfg in bundle.configurations:
-            delta = ""
             if cfg.previous_value is not None:
                 delta = f" (changed from {cfg.previous_value} to {cfg.value})"
             else:
                 delta = f" = {cfg.value}"
             desc = f"Config '{cfg.key}'{delta}"
-            items.append(
-                RawEvidenceItem(
-                    source="configuration",
-                    component=cfg.component or "unknown",
-                    description=desc,
-                    content=f"{desc} [source={cfg.source or 'bundle'}]",
-                    timestamp=cfg.timestamp,
-                    relevance=0.78 if cfg.previous_value is not None else 0.55,
-                    data_origin="incident_bundle",
-                    tool_name=self.tool_name,
-                    metadata={"key": cfg.key, "changed": cfg.previous_value is not None},
-                )
-            )
+            items.append(self.item(
+                "configuration", cfg, desc, 0.78 if cfg.previous_value is not None else 0.55,
+                content=f"{desc} [source={cfg.source or 'bundle'}]",
+                key=cfg.key, changed=cfg.previous_value is not None,
+            ))
 
         for chg in bundle.change_history:
             ctype = f" [{chg.change_type}]" if chg.change_type else ""
@@ -109,19 +106,10 @@ class ConfigReaderTool(ReadOnlyEvidenceTool):
             content = desc
             if chg.details:
                 content = f"{desc} | details={chg.details}"
-            items.append(
-                RawEvidenceItem(
-                    source="change_history",
-                    component=chg.component or "unknown",
-                    description=desc,
-                    content=content,
-                    timestamp=chg.timestamp,
-                    relevance=0.82,
-                    data_origin="incident_bundle",
-                    tool_name=self.tool_name,
-                    metadata={"change_type": chg.change_type, "author": chg.author},
-                )
-            )
+            items.append(self.item(
+                "change_history", chg, desc, 0.82,
+                content=content, change_type=chg.change_type, author=chg.author,
+            ))
 
         return items
 
@@ -143,19 +131,10 @@ class GitReaderTool(ReadOnlyEvidenceTool):
             if commit.diff_summary:
                 content = f"{content}\nDiff summary: {commit.diff_summary}"
 
-            items.append(
-                RawEvidenceItem(
-                    source="git_commits",
-                    component=commit.component or "unknown",
-                    description=desc,
-                    content=content,
-                    timestamp=commit.timestamp,
-                    relevance=0.78,
-                    data_origin="incident_bundle",
-                    tool_name=self.tool_name,
-                    metadata={"commit_id": commit.commit_id, "files_changed": commit.files_changed},
-                )
-            )
+            items.append(self.item(
+                "git_commits", commit, desc, 0.78,
+                content=content, commit_id=commit.commit_id, files_changed=commit.files_changed,
+            ))
 
         return items
 
@@ -171,19 +150,10 @@ class IncidentHistoryReaderTool(ReadOnlyEvidenceTool):
 
         for ref in bundle.past_incidents:
             desc = f"Past incident {ref.incident_id} ({ref.failure_class or 'unknown'}): {ref.root_cause or ref.similarity_hint or 'no root cause recorded'}"
-            items.append(
-                RawEvidenceItem(
-                    source="past_incidents",
-                    component=ref.component or "unknown",
-                    description=desc,
-                    content=desc,
-                    timestamp=ref.timestamp,
-                    relevance=0.62,
-                    data_origin="incident_bundle",
-                    tool_name=self.tool_name,
-                    metadata={"past_incident_id": ref.incident_id, "failure_class": ref.failure_class},
-                )
-            )
+            items.append(self.item(
+                "past_incidents", ref, desc, 0.62,
+                past_incident_id=ref.incident_id, failure_class=ref.failure_class,
+            ))
 
         # Match relevant database history strictly by component overlap
         component_names = {c.name for c in bundle.components} | {a.component for a in bundle.all_alerts()}
@@ -198,7 +168,6 @@ class IncidentHistoryReaderTool(ReadOnlyEvidenceTool):
                         source="past_incidents",
                         component=str(past.get("component") or "unknown"),
                         description=desc,
-                        content=desc,
                         timestamp=past.get("timestamp"),
                         relevance=0.58,
                         data_origin="database_history",
@@ -216,7 +185,6 @@ class IncidentHistoryReaderTool(ReadOnlyEvidenceTool):
                             source="past_incidents",
                             component=str(record.get("component", "unknown")),
                             description=desc,
-                            content=desc,
                             timestamp=record.get("timestamp"),
                             relevance=0.52,
                             data_origin="local_adapter_fixture",
@@ -234,49 +202,31 @@ class LogReaderTool(ReadOnlyEvidenceTool):
     tool_name = "log_reader"
     supported_sources = ("application_logs", "error_logs")
 
+    def _read_log(self, entry: LogEntry, *, error_log: bool) -> RawEvidenceItem:
+        default_level = "ERROR" if error_log else "INFO"
+        level = (entry.level or default_level).upper()
+        is_error = error_log or level in {"ERROR", "FATAL", "CRITICAL"} or entry.log_type == "error"
+
+        if error_log:
+            relevance = 0.92
+        elif is_error:
+            relevance = 0.9
+        elif level in {"WARN", "WARNING"}:
+            relevance = 0.7
+        else:
+            relevance = 0.5
+
+        content = entry.message
+        if entry.stack_trace:
+            content += f"\nStack trace:\n{entry.stack_trace}"
+        source = "error_logs" if is_error else "application_logs"
+        return self.item(source, entry, f"[{level}] {entry.message}", relevance,
+                         content=content, level=level, has_stack_trace=bool(entry.stack_trace))
+
     def fetch(self, bundle: IncidentBundle, include_local_fixtures: bool = False) -> list[RawEvidenceItem]:
-        items: list[RawEvidenceItem] = []
-
-        for entry in bundle.logs:
-            level = (entry.level or "INFO").upper()
-            is_error = level in {"ERROR", "FATAL", "CRITICAL"} or entry.log_type == "error"
-            source = "error_logs" if is_error else "application_logs"
-            relevance = 0.9 if is_error else (0.7 if level == "WARN" or level == "WARNING" else 0.5)
-            content = entry.message
-            if entry.stack_trace:
-                content = f"{entry.message}\nStack trace:\n{entry.stack_trace}"
-            items.append(
-                RawEvidenceItem(
-                    source=source,
-                    component=entry.component or "unknown",
-                    description=f"[{level}] {entry.message}",
-                    content=content,
-                    timestamp=entry.timestamp,
-                    relevance=relevance,
-                    data_origin="incident_bundle",
-                    tool_name=self.tool_name,
-                    metadata={"level": level, "has_stack_trace": bool(entry.stack_trace)},
-                )
-            )
-
+        items = [self._read_log(entry, error_log=False) for entry in bundle.logs]
         for entry in bundle.error_logs:
-            level = (entry.level or "ERROR").upper()
-            content = entry.message
-            if entry.stack_trace:
-                content = f"{entry.message}\nStack trace:\n{entry.stack_trace}"
-            items.append(
-                RawEvidenceItem(
-                    source="error_logs",
-                    component=entry.component or "unknown",
-                    description=f"[{level}] {entry.message}",
-                    content=content,
-                    timestamp=entry.timestamp,
-                    relevance=0.92,
-                    data_origin="incident_bundle",
-                    tool_name=self.tool_name,
-                    metadata={"level": level, "has_stack_trace": bool(entry.stack_trace)},
-                )
-            )
+            items.append(self._read_log(entry, error_log=True))
 
         if include_local_fixtures and bundle.use_external_adapters:
             for record in self._read_local_json_dir("logs", bundle.incident_id):
@@ -312,19 +262,10 @@ class MetadataReaderTool(ReadOnlyEvidenceTool):
 
         for meta in bundle.metadata:
             desc = f"Metadata '{meta.key}' = {meta.value}"
-            items.append(
-                RawEvidenceItem(
-                    source="pipeline_metadata",
-                    component=meta.component or "unknown",
-                    description=desc,
-                    content=desc,
-                    timestamp=meta.timestamp,
-                    relevance=0.6,
-                    data_origin="incident_bundle",
-                    tool_name=self.tool_name,
-                    metadata={"key": meta.key},
-                )
-            )
+            items.append(self.item(
+                "pipeline_metadata", meta, desc, 0.6,
+                key=meta.key,
+            ))
 
         for src in bundle.source_data:
             parts = [f"Source '{src.source_name}'"]
@@ -347,10 +288,8 @@ class MetadataReaderTool(ReadOnlyEvidenceTool):
                     source="source_data",
                     component=src.component or src.source_name,
                     description=desc,
-                    content=desc,
                     timestamp=src.timestamp,
                     relevance=0.88 if has_issue else 0.55,
-                    data_origin="incident_bundle",
                     tool_name=self.tool_name,
                     metadata={
                         "source_name": src.source_name,
@@ -369,10 +308,8 @@ class MetadataReaderTool(ReadOnlyEvidenceTool):
                     source="dependencies",
                     component=bundle.primary_alert().component,
                     description=desc,
-                    content=desc,
                     timestamp=None,
                     relevance=0.65,
-                    data_origin="incident_bundle",
                     tool_name=self.tool_name,
                     metadata={"edge_count": len(bundle.dependencies)},
                 )
@@ -387,7 +324,6 @@ class MetadataReaderTool(ReadOnlyEvidenceTool):
                         source="pipeline_metadata",
                         component=str(record.get("component", "unknown")),
                         description=f"Metadata '{key}' = {val}",
-                        content=f"Metadata '{key}' = {val}",
                         timestamp=record.get("timestamp"),
                         relevance=0.55,
                         data_origin="local_adapter_fixture",
@@ -428,26 +364,12 @@ class MetricsReaderTool(ReadOnlyEvidenceTool):
 
             unit = f" {metric.unit}" if metric.unit else ""
             desc = f"Metric {metric.name}={metric.value}{unit} ({breach_detail})"
-            items.append(
-                RawEvidenceItem(
-                    source="metrics",
-                    component=metric.component or "unknown",
-                    description=desc,
-                    content=desc,
-                    timestamp=metric.timestamp,
-                    relevance=0.88 if breached else 0.45,
-                    data_origin="incident_bundle",
-                    tool_name=self.tool_name,
-                    metadata={
-                        "metric_name": metric.name,
-                        "value": metric.value,
-                        "expected_max": metric.expected_max,
-                        "expected_min": metric.expected_min,
-                        "breached": breached,
-                        "breach_ratio": round(breach_ratio, 2) if breach_ratio != float("inf") else None,
-                    },
-                )
-            )
+            items.append(self.item(
+                "metrics", metric, desc, 0.88 if breached else 0.45,
+                metric_name=metric.name, value=metric.value, breached=breached,
+                expected_min=metric.expected_min, expected_max=metric.expected_max,
+                breach_ratio=round(breach_ratio, 2) if breach_ratio != float("inf") else None,
+            ))
 
         if include_local_fixtures and bundle.use_external_adapters:
             for record in self._read_local_json_dir("metrics", bundle.incident_id):
@@ -463,7 +385,6 @@ class MetricsReaderTool(ReadOnlyEvidenceTool):
                         source="metrics",
                         component=str(record.get("component", "unknown")),
                         description=desc,
-                        content=desc,
                         timestamp=record.get("timestamp"),
                         relevance=0.8 if breached else 0.4,
                         data_origin="local_adapter_fixture",
@@ -503,10 +424,8 @@ class PipelineReaderTool(ReadOnlyEvidenceTool):
                     source="pipeline_execution_history",
                     component=run.pipeline,
                     description=summary,
-                    content=summary,
                     timestamp=run.timestamp,
                     relevance=0.92 if failed else 0.55,
-                    data_origin="incident_bundle",
                     tool_name=self.tool_name,
                     metadata={
                         "status": status_upper,

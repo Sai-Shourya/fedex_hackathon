@@ -1,4 +1,3 @@
-import React from 'react';
 import { AlertTriangle, Layers, ShieldAlert } from 'lucide-react';
 import { formatLabel, severityBadgeClass, statusBadgeClass } from '../utils/formatters.js';
 

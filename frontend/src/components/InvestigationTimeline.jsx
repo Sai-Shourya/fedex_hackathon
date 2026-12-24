@@ -1,4 +1,3 @@
-import React from 'react';
 import { AlertCircle, Clock } from 'lucide-react';
 import { formatTimestamp } from '../utils/formatters.js';
 

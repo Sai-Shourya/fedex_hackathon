@@ -32,3 +32,4 @@ Thumbs.db
 
 # Generated runtime logs
 *.log
+outputs/local/

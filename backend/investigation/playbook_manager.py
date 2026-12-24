@@ -28,13 +28,9 @@ class Playbook:
     initial_checks: list[str] = field(default_factory=list)
     hypothesis_templates: list[HypothesisTemplate] = field(default_factory=list)
     dependency_checks: list[str] = field(default_factory=list)
-    fallback_eligible: bool = True
 
     def to_dict(self) -> dict[str, Any]:
-        # Keep the internal fallback flag out of the public API.
-        data = asdict(self)
-        del data["fallback_eligible"]
-        return data
+        return asdict(self)
 
 
 class PlaybookManager:
@@ -47,6 +43,7 @@ class PlaybookManager:
     def _load(self, config_filename: str) -> None:
         raw = load_yaml_config(config_filename)
         self.scoring = raw.get("classification")
+        self.investigation_rules = raw.get("investigation", {})
         for entry in raw.get("playbooks", []):
             templates = [
                 HypothesisTemplate(
@@ -68,7 +65,6 @@ class PlaybookManager:
                 initial_checks=entry.get("initial_checks", []),
                 hypothesis_templates=templates,
                 dependency_checks=entry.get("dependency_checks", []),
-                fallback_eligible=bool(entry.get("fallback_eligible", True)),
             )
             self._playbooks[playbook.id] = playbook
 

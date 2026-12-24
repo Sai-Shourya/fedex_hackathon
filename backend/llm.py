@@ -28,6 +28,7 @@ class LLMRefinementResult:
     evidence_ids: list[str] = field(default_factory=list)
     token_usage: Optional[dict[str, int]] = None
     warning: Optional[str] = None
+    attempted: bool = False
 
 
 class LLMProvider:
@@ -105,10 +106,11 @@ class LLMProvider:
                     used_llm=False,
                     model_name=model_name,
                     llm_mode="deterministic_fallback",
+                    attempted=True, token_usage=usage,
                     warning="LLM response referenced invalid evidence IDs; rejected and reverted to deterministic diagnosis.",
                 )
             return LLMRefinementResult(
-                used_llm=True,
+                used_llm=True, attempted=True,
                 model_name=model_name,
                 llm_mode=mode,
                 root_cause_override=secret_masker.mask_text(str(parsed.get("root_cause") or "")).masked_text or None,
@@ -117,11 +119,12 @@ class LLMProvider:
                 token_usage=usage,
             )
         except Exception as exc:
-            logger.warning("LLM refinement failed; using deterministic diagnosis", extra={"extra_fields": {"error": str(exc)}})
+            logger.warning("LLM refinement failed; using deterministic diagnosis", extra={"extra_fields": {"error": type(exc).__name__}})
             return LLMRefinementResult(
                 used_llm=False,
                 model_name=model_name,
                 llm_mode="deterministic_fallback",
+                attempted=True,
                 warning=f"LLM provider error ({type(exc).__name__}); reverted to deterministic engine.",
             )
 

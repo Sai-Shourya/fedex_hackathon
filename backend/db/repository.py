@@ -43,37 +43,35 @@ class IncidentRepository:
             return str(status.get("backend", "postgresql"))
         return "in_memory_fallback"
 
+    @staticmethod
+    def _find_or_create(session, incident_id, bundle, payload, *, refresh=False):
+        """Reuse the stored alert when saving a diagnosis. An upload refreshes it."""
+        query = select(IncidentRecordORM).where(IncidentRecordORM.incident_id == incident_id)
+        row = session.execute(query).scalar_one_or_none()
+        if row is None:
+            row = IncidentRecordORM(incident_id=incident_id)
+            session.add(row)
+        elif not refresh:
+            return row
+
+        alert = bundle.primary_alert()
+        row.incident_timestamp = bundle.timestamp
+        row.platform_name = bundle.platform.name
+        row.environment = bundle.platform.environment
+        row.alert_type = alert.type
+        row.alert_component = alert.component
+        row.alert_message = alert.message
+        row.raw_bundle_json = payload
+        return row
+
     def save_incident_bundle(self, bundle: IncidentBundle) -> dict[str, Any]:
-        primary = bundle.primary_alert()
         payload = bundle.model_dump(mode="json")
         now = utc_now_iso()
 
         session = open_session()
         if session is not None:
             try:
-                existing = session.execute(
-                    select(IncidentRecordORM).where(IncidentRecordORM.incident_id == bundle.incident_id)
-                ).scalar_one_or_none()
-                if existing is None:
-                    existing = IncidentRecordORM(
-                        incident_id=bundle.incident_id,
-                        incident_timestamp=bundle.timestamp,
-                        platform_name=bundle.platform.name,
-                        environment=bundle.platform.environment,
-                        alert_type=primary.type,
-                        alert_component=primary.component,
-                        alert_message=primary.message,
-                        raw_bundle_json=payload,
-                    )
-                    session.add(existing)
-                else:
-                    existing.incident_timestamp = bundle.timestamp
-                    existing.platform_name = bundle.platform.name
-                    existing.environment = bundle.platform.environment
-                    existing.alert_type = primary.type
-                    existing.alert_component = primary.component
-                    existing.alert_message = primary.message
-                    existing.raw_bundle_json = payload
+                existing = self._find_or_create(session, bundle.incident_id, bundle, payload, refresh=True)
                 session.commit()
                 return self._orm_summary(existing)
             except Exception as exc:
@@ -89,28 +87,13 @@ class IncidentRepository:
     def save_diagnosis(self, bundle: IncidentBundle, output: DiagnosisOutput) -> dict[str, Any]:
         bundle_dict = bundle.model_dump(mode="json")
         output_dict = output.model_dump(mode="json")
-        primary = bundle.primary_alert()
         now = utc_now_iso()
 
         session = open_session()
         if session is not None:
             try:
-                inc = session.execute(
-                    select(IncidentRecordORM).where(IncidentRecordORM.incident_id == output.incident_id)
-                ).scalar_one_or_none()
-                if inc is None:
-                    inc = IncidentRecordORM(
-                        incident_id=output.incident_id,
-                        incident_timestamp=bundle.timestamp,
-                        platform_name=bundle.platform.name,
-                        environment=bundle.platform.environment,
-                        alert_type=primary.type,
-                        alert_component=primary.component,
-                        alert_message=primary.message,
-                        raw_bundle_json=bundle_dict,
-                    )
-                    session.add(inc)
-                    session.flush()
+                inc = self._find_or_create(session, output.incident_id, bundle, bundle_dict)
+                session.flush()  # New incidents need an ID before we can attach evidence.
 
                 inc.is_incident = output.detection.is_incident
                 inc.classification_status = output.detection.classification_status
@@ -122,9 +105,8 @@ class IncidentRepository:
                 inc.raw_bundle_json = bundle_dict
 
                 # Replace previous diagnosis, evidence, and trace for idempotent re-investigation
-                session.execute(delete(DiagnosisRecordORM).where(DiagnosisRecordORM.incident_fk == inc.id))
-                session.execute(delete(EvidenceRecordORM).where(EvidenceRecordORM.incident_fk == inc.id))
-                session.execute(delete(InvestigationTraceORM).where(InvestigationTraceORM.incident_fk == inc.id))
+                for table in (DiagnosisRecordORM, EvidenceRecordORM, InvestigationTraceORM):
+                    session.execute(delete(table).where(table.incident_fk == inc.id))
 
                 diag_row = DiagnosisRecordORM(
                     incident_fk=inc.id,
@@ -141,39 +123,13 @@ class IncidentRepository:
                 )
                 session.add(diag_row)
 
-                for ev in output.investigation.evidence:
-                    session.add(
-                        EvidenceRecordORM(
-                            incident_fk=inc.id,
-                            evidence_id=ev.evidence_id,
-                            source=ev.source,
-                            component=ev.component,
-                            timestamp=ev.timestamp,
-                            description=ev.description,
-                            content=ev.content,
-                            relevance=ev.relevance,
-                            data_origin=ev.data_origin,
-                            tool_name=ev.tool_name,
-                            flags=ev.flags,
-                            masked_fields=ev.masked_fields,
-                        )
-                    )
+                # Field names match the database columns. Metadata stays in the full report.
+                for evidence in output.investigation.evidence:
+                    fields = evidence.model_dump(exclude={"metadata"})
+                    session.add(EvidenceRecordORM(incident_fk=inc.id, **fields))
 
                 for step in output.investigation.trace:
-                    session.add(
-                        InvestigationTraceORM(
-                            incident_fk=inc.id,
-                            iteration=step.iteration,
-                            stage=step.stage,
-                            action=step.action,
-                            tool_name=step.tool_name,
-                            reason=step.reason,
-                            new_evidence_count=step.new_evidence_count,
-                            evidence_ids=step.evidence_ids,
-                            hypothesis_changed=step.hypothesis_changed,
-                            timestamp=step.timestamp,
-                        )
-                    )
+                    session.add(InvestigationTraceORM(incident_fk=inc.id, **step.model_dump()))
 
                 session.commit()
                 return output_dict
@@ -188,42 +144,35 @@ class IncidentRepository:
         self._mem_created_at.setdefault(output.incident_id, now)
         return output_dict
 
-    def get_bundle(self, incident_id: str) -> Optional[dict[str, Any]]:
+    @staticmethod
+    def _find_record(table, incident_id):
         session = open_session()
-        if session is not None:
-            try:
-                inc = session.execute(
-                    select(IncidentRecordORM).where(IncidentRecordORM.incident_id == incident_id)
-                ).scalar_one_or_none()
-                if inc is not None:
-                    return inc.raw_bundle_json
-            finally:
-                session.close()
+        if session is None:
+            return None
+        with session:
+            query = select(table).where(table.incident_id == incident_id)
+            return session.execute(query).scalar_one_or_none()
+
+    def get_bundle(self, incident_id: str) -> Optional[dict[str, Any]]:
+        incident = self._find_record(IncidentRecordORM, incident_id)
+        if incident is not None:
+            return incident.raw_bundle_json
         return self._mem_bundles.get(incident_id)
 
     def get_diagnosis(self, incident_id: str) -> Optional[dict[str, Any]]:
-        session = open_session()
-        if session is not None:
-            try:
-                diag = session.execute(
-                    select(DiagnosisRecordORM).where(DiagnosisRecordORM.incident_id == incident_id)
-                ).scalar_one_or_none()
-                if diag is not None:
-                    return diag.full_output_json
-            finally:
-                session.close()
+        diagnosis = self._find_record(DiagnosisRecordORM, incident_id)
+        if diagnosis is not None:
+            return diagnosis.full_output_json
         return self._mem_diagnoses.get(incident_id)
 
     def list_incidents(self) -> list[dict[str, Any]]:
         session = open_session()
         if session is not None:
-            try:
+            with session:
                 rows = session.execute(
                     select(IncidentRecordORM).order_by(IncidentRecordORM.updated_at.desc())
                 ).scalars().all()
                 return [self._orm_summary(row) for row in rows]
-            finally:
-                session.close()
 
         items = [self._mem_summary(inc_id) for inc_id in self._mem_bundles]
         items.sort(key=lambda x: x.get("created_at") or "", reverse=True)
@@ -234,7 +183,7 @@ class IncidentRepository:
         results: list[dict[str, Any]] = []
         session = open_session()
         if session is not None:
-            try:
+            with session:
                 rows = session.execute(
                     select(IncidentRecordORM, DiagnosisRecordORM)
                     .join(DiagnosisRecordORM, DiagnosisRecordORM.incident_fk == IncidentRecordORM.id)
@@ -255,8 +204,6 @@ class IncidentRepository:
                         }
                     )
                 return results
-            finally:
-                session.close()
 
         for inc_id, diag in self._mem_diagnoses.items():
             if inc_id == exclude_incident_id:
@@ -275,29 +222,19 @@ class IncidentRepository:
 
     def get_dashboard_stats(self) -> dict[str, Any]:
         incidents = self.list_incidents()
-        status_counts: Counter[str] = Counter()
-        severity_counts: Counter[str] = Counter()
-        failure_class_counts: Counter[str] = Counter()
-
-        for item in incidents:
-            status = item.get("classification_status") or "pending"
-            status_counts[status] += 1
-            if item.get("severity"):
-                severity_counts[item["severity"]] += 1
-            if item.get("failure_class"):
-                failure_class_counts[item["failure_class"]] += 1
+        # Counter returns zero for categories that have no incidents.
+        status_counts = Counter(item.get("classification_status") for item in incidents)
+        severity_counts = Counter(item.get("severity") for item in incidents)
+        failure_class_counts = Counter(item["failure_class"] for item in incidents if item.get("failure_class"))
 
         return {
             "total_incidents": len(incidents),
-            "confirmed_incidents": status_counts.get("confirmed", 0),
-            "suspected_incidents": status_counts.get("suspected", 0),
-            "false_alarms": status_counts.get("false_alarm", 0),
-            "insufficient_information": status_counts.get("insufficient_information", 0),
+            "confirmed_incidents": status_counts["confirmed"],
+            "suspected_incidents": status_counts["suspected"],
+            "false_alarms": status_counts["false_alarm"],
+            "insufficient_information": status_counts["insufficient_information"],
             "severity_distribution": {
-                "critical": severity_counts.get("critical", 0),
-                "high": severity_counts.get("high", 0),
-                "medium": severity_counts.get("medium", 0),
-                "low": severity_counts.get("low", 0),
+                level: severity_counts[level] for level in ("critical", "high", "medium", "low")
             },
             "failure_class_distribution": [
                 {"failure_class": fc, "count": cnt}
